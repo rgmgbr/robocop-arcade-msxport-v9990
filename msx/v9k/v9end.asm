@@ -6,15 +6,19 @@
 ;   1    78 frames: the last round's picture fades out, 19 steps, the texts', the sprites' and the layers' colours a frame after each other (end_go)
 ;   2    82: this picture fades in; tune $33 has begun with state 1's last frame
 ;   3     6: it stands
-;   4  2705: the skyline a dot to the left and the credits a line up every second frame
+;   4  2705: the skyline a dot to the left and the credits a line up every second frame; with more lines of the port's than the arcade's empty rows hold, 32 more
+;            for each (EZ_EXT)
 ;   5   127: THE END & ALL OVER stands, the skyline goes on
 ;   6    58: sound $01, all fades out. Then score code $37 (270,000) and the best players' name entry (msx/v9k/v9text.asm m2_rec)
 ;
 ; THE PICTURE (tools/v9k/ote/mkv9end.py; docs/V9990_PLAN.md OTE): all of it is loaded with the display off (ez_zt: seven ZX0 streams by map 2's unpacker);
-; then no command runs and nothing more is sent but, a picture a frame of the arcade's: layer B's scroll X, the sprite table's first 66 entries, 48 colours.
+; then no command runs and nothing more is sent but, a picture a frame of the arcade's: layer B's scroll X, the sprite table's first 66 entries, 48 colours, and
+; now and then 64 bytes of the port's lines.
 ; - Layer A: the car, see-through at its windows, and black cells right of it. Layer B: the skyline, as wide as the plane.
 ; - The sprites, in front of both: the credits, nine rows of six; before them in the table six black ones over the edge above the credits' window and six
 ;   over the one under it. 12 a line at the most.
+; - The patterns of the arcade's lines are there from the start. The port's (their number is the Makefile's: ENDING_PORTLINE, ENDING_THANKS, ENDING_TESTERS) take
+;   turns in the places of ten: a line's six are made of its signs (ez_txt, ez_gly) and written while it is still under the window, one with a picture (ez_cel).
 ; - The colours: the skyline's in bank 0, the car's in 1, the letters' in 2, kept with the arcade's 8 bits, for the fades count in them; four of the
 ;   skyline's are others from line EZ_BL + 1 on, an entry in each line's blank.
 ;
@@ -64,23 +68,25 @@ ez_ph:     equ EZV+18           ; the frame of the step's three
 ez_k:      equ EZV+19           ; the step
 ez_shn:    equ EZV+20           ; word: the pictures shown
 EZV_LEN:   equ 22
-EZ_P0:     equ ERAM             ; 2 x 512: the pictures:
+EZ_P0:     equ ERAM             ; 2 x 1024: the pictures:
 EP_SX:     equ 0                ;   R#23, R#24,
 EP_SAT:    equ 2                ;   the sprite table's 66 entries,
-EP_PAL:    equ EP_SAT+264       ;   48 colours,
+EP_CEL:    equ EP_SAT+264       ;   a pattern's half for a line of the port's: 1 there is one, its address (A15-A0), its 64 bytes,
+EP_PAL:    equ EP_CEL+67        ;   48 colours,
 EP_BND:    equ EP_PAL+144       ;   the four from line EZ_BL + 1 on: a list as msx/v9k/v9r.asm swap's (4 runs of one entry),
 EP_TOP:    equ EP_BND+21        ;   and the same entries' over it
 EP_LEN:    equ EP_TOP+21
 
 EZ_CLK:    equ 62826            ; the arcade's frames (57.4449 a second) in one of the V9990's (59.9227), x 65,536
 EZ_S4:     equ 88               ; ez_f as state 4 begins (state 2's 82 frames and state 3's 6),
-EZ_N5:     equ 2704             ;   the frames from there to the column's last line,
-EZ_N6:     equ 2832             ;   and to the skyline's last dot, as state 6 begins
-EZ_STOP:   equ 2919             ; ez_f of the sound $01, state 5's last frame
-EZ_OUT:    equ 2922             ; ez_f of the fade out's first step
-EZ_END:    equ 2978             ; ez_f as the round is over
-        if EP_LEN > 512
-        error "msx/v9k/v9end.asm: a picture passes its 512 bytes"
+EZ_N5:     equ 2704+EZ_EXT      ;   the frames from there to the column's last line,
+EZ_N6:     equ 2832+EZ_EXT      ;   and to the skyline's last dot, as state 6 begins
+EZ_STOP:   equ 2919+EZ_EXT      ; ez_f of the sound $01, state 5's last frame
+EZ_OUT:    equ 2922+EZ_EXT      ; ez_f of the fade out's first step
+EZ_END:    equ 2978+EZ_EXT      ; ez_f as the round is over
+EZ_TURN:   equ 10               ; the lines whose patterns take turns (mkv9end.py TURN)
+        if EP_LEN > 1024
+        error "msx/v9k/v9end.asm: a picture passes its 1,024 bytes"
         endif
 
         org FAR_AT
@@ -501,7 +507,7 @@ ezi_z:  push bc
 
         ld de,EZ_P0+EP_SAT      ; both pictures' sprite tables: what does not change
         call ez_sat0
-        ld de,EZ_P0+0200h+EP_SAT
+        ld de,EZ_P0+0400h+EP_SAT
         call ez_sat0
         ld hl,EZ_P0             ; the first picture: all black
         ld (ez_cur),hl
@@ -560,18 +566,19 @@ ezl2:   ld a,(ez_rdy)           ; (the last picture taken: always, unless two of
         jr nz,ezl2
         ld hl,(ez_cur)
         ld a,h
-        xor 2                   ; (D1h, D3h)
+        xor 4                   ; (D1h, D5h)
         ld h,a
         ld (ez_nxt),hl
         call ez_bld
         ld a,1
         ld (ez_rdy),a
         jr ez_lp
-        if ((EZ_P0/256) ^ 2) - (EZ_P0/256) - 2
+        if ((EZ_P0/256) ^ 4) - (EZ_P0/256) - 4
         error "msx/v9k/v9end.asm: the two pictures are not 2 apart by one bit"
         endif
 
-ez_out: di                      ; the round's end: black
+ez_out: call ez_vi1             ; the round's end: the last picture for its frame, then black
+        di
         ld a,8
         out (V9_SEL),a
         ld a,2
@@ -812,7 +819,7 @@ ezb2:   srl h
         ld hl,(ez_nxt)
         ld de,EP_SAT+48
         add hl,de
-        pop de
+        pop de                  ; DE -> the first row's patterns
         ld b,9
 ezb3:   push bc
         ld b,6
@@ -830,7 +837,7 @@ ezb4:   ld (hl),c               ; its line,
         add a,16
         ld c,a
         djnz ezb3
-        ex de,hl                ; DE -> the colours
+        call ez_cel             ; HL -> EP_CEL; out: DE -> the colours
         ld hl,ez_base
         ld a,(ez_lv+2)          ; bank 0 the skyline's,
         ld c,a
@@ -864,6 +871,128 @@ ezr1:   push bc
         pop bc
         djnz ezr1
         ret
+
+ez_cel:                         ; HL -> EP_CEL: what the picture brings of a line of the port's: the one that comes into the table 9 rows after the first. A row is
+        ld (hl),0               ; the first for 32 frames (none before state 4): in its frames 2 to 7 a pattern each; its place is another line's no more
+        push hl
+        ld hl,(ez_f)
+        ld de,EZ_S4
+        or a
+        sbc hl,de
+        jr c,ezt9
+        ld de,EZ_N5
+        call ez_min
+        srl h
+        rr l
+        ld a,0                  ; (the carry kept)
+        rla
+        ld c,a
+        ld de,8
+        add hl,de
+        ld a,l
+        and 0Fh
+        add a,a
+        add a,c                 ; the row's frame
+        sub 2
+        cp 6
+        jr nc,ezt9
+        ld c,a                  ; C = the pattern of the six
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h                  ; the first row (HL / 16)
+        add a,9
+        sub EZ_RQ
+        cp EZ_RN
+        jr c,ezt1
+ezt9:   pop hl
+        ld de,EP_PAL-EP_CEL
+        add hl,de
+        ex de,hl
+        ret
+ezt1:   ld l,a                  ; the line's signs: 12 x its number, 2 x the pattern
+        ld h,0
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de
+        add hl,hl
+        add hl,hl
+        ld e,c
+        add hl,de
+        add hl,de
+        ld de,ez_txt
+        add hl,de
+ezt2:   sub EZ_TURN             ; its place: its number mod 10
+        jr nc,ezt2
+        add a,EZ_TURN
+        ld b,a                  ; x 6
+        add a,a
+        add a,b
+        add a,a
+        add a,c
+        add a,EZ_RP
+        ld c,a                  ; C = its number among the patterns
+        pop de
+        ld a,1
+        ld (de),a
+        inc de
+        ld a,c                  ; its address: 16 of 16 x 16 dots side by side in a bitmap of 128 bytes a line
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld (de),a
+        inc de
+        ld a,c
+        rrca                    ; (its high 4 bits x 8)
+        and 078h
+        add a,EZ_RH
+        ld (de),a
+        inc de
+        push de
+        ld a,(hl)
+        inc hl
+        push hl
+        call ez_sig             ; the left sign's lines, then the right one's between them
+        pop hl
+        pop de
+        ld a,(hl)
+        inc de
+        inc de
+        inc de
+        inc de
+        call ez_sig
+        dec de                  ; (DE 4 past the last line's end)
+        dec de
+        dec de
+        dec de
+        ret
+ez_sig:                         ; the sign A: its 8 lines of 4 bytes -> DE, 8 bytes a line
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,ez_gly
+        add hl,bc
+        ld bc,8*256+0FFh        ; (LDI counts in C)
+ezg1:   ldi
+        ldi
+        ldi
+        ldi
+        inc de
+        inc de
+        inc de
+        inc de
+        djnz ezg1
+        ret
+        if (EP_PAL-EP_CEL-67) | (EZ_RP & 0Fh)
+        error "msx/v9k/v9end.asm: ez_cel's record is not 67 bytes, or the port's patterns do not begin a row of 16"
+        endif
 
 ez_min: push hl                 ; HL = the lesser of HL and DE
         or a
@@ -1102,6 +1231,40 @@ ez_vi:  xor a                   ; (its work; from ezi3 too)
         ld bc,8*256+V9_VRAM
         otir
         otir                    ; (B 0: 256)
+        ld a,(hl)               ; a pattern's half for a line of the port's: 8 lines of 8 bytes, each at its address
+        or a
+        jr z,ezv3
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,8*(8+1)
+ezv4:   di
+        xor a
+        out (V9_SEL),a
+        ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        ld a,3
+        out (V9_REG),a
+        ei
+        outi
+        outi
+        outi
+        outi
+        outi
+        outi
+        outi
+        outi
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,ezv5
+        inc d
+ezv5:   djnz ezv4
+ezv3:
         ld hl,(ez_shn)          ; (the pictures shown, for the checks)
         inc hl
         ld (ez_shn),hl

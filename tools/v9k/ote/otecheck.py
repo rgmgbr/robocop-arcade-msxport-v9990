@@ -2,7 +2,7 @@
 """otecheck.py CAP [--every N] (step ote, 2026-12-23): the model (otemodel.py) against MAME's frames of the ending (CAP: endcap.lua's folder: every frame's picture, state.txt).
 
 Each frame of states 2 to 6: MAME's lines 14 to 225, their colours to the chip's 5 bits, must be the model's dots; the port's own lines, which the arcade has not, are drawn into MAME's
-picture first. Reports the frames that differ, and the colours' distance (CIELAB) of the chip's 5 bits from the arcade's 8, by object."""
+picture first. Only data whose text adds no time can be held against the arcade's: OTE_OUT=folder mkv9end.py --portline "..." writes such, and OTE_OUT=folder takes them here. Reports the frames that differ, and the colours' distance (CIELAB) of the chip's 5 bits from the arcade's 8, by object."""
 import argparse
 import sys
 from pathlib import Path
@@ -28,11 +28,12 @@ def lab(rgb):
 class Mame:
     def __init__(self, cap, model):
         self.cap, self.m = Path(cap), model
-        a = C.Arcade()
+        a = model.arcade
+        if a.ext:
+            raise SystemExit(f"otecheck: these data's text makes state 4 {a.ext} frames longer than the arcade's")
         self.col = np.zeros((8 * len(a.rows), 8 * C.CW), int)               # the port's lines alone: their pens
-        for r, t in model.d["port"].items():
-            text = "".join(chr(0x90 + ord(c) - 97 if "a" <= c <= "z" else ord(c)) for c in t.center(C.CW))
-            self.col[8 * int(r):8 * int(r) + 8] = np.concatenate([a.glyph(c) for c in text], 1)
+        for r in range(a.first, a.first + 2 * len(a.lines), 2):
+            self.col[8 * r:8 * r + 8] = np.concatenate([a.glyph(c) for c in a.rows[r]], 1)
         self.lut = np.zeros((16, 3), int)
         for p, c in C.E.PENS.items():
             self.lut[p] = c
@@ -58,7 +59,7 @@ def main():
     o = ap.parse_args()
     m = O.Model()
     s = Mame(o.cap, m)
-    bad, n, outside, most = [], 0, 0, 0
+    bad, n, outside = [], 0, 0
     names = ("the car and RoboCop", "the skyline", "the letters")
     dist = {k: [0.0, 0, 0.0] for k in names}
     car = C.Arcade().car >= 0
@@ -66,7 +67,6 @@ def main():
         im = s.frame(f)
         outside += int(im[:14].any() or im[226:].any())
         got, want = m.picture(f), O.pack15(C.five(im[14:226]))
-        most = max(most, m.most)
         n += 1
         if (got != want).any():
             y, x = np.nonzero(got != want)
@@ -85,7 +85,7 @@ def main():
                     e[0] += d[w_].sum()
                     e[1] += int(w_.sum())
                     e[2] = max(e[2], d[w_].max())
-    print(f"{n} frames of states 2 to 6: {n - len(bad)} equal dot for dot at the chip's 5 bits a channel; {len(bad)} not; sprites on a line at the most {most}; "
+    print(f"{n} frames of states 2 to 6: {n - len(bad)} equal dot for dot at the chip's 5 bits a channel; {len(bad)} not; "
           f"{outside} frames with anything outside the V9990's lines")
     fades = [b for b in bad if b[0] < C.S3 or b[0] >= C.S6]
     print(f"  of these {len(fades)} in the two fades, off by {max((b[2] for b in fades), default=0)} of 31 at the most")

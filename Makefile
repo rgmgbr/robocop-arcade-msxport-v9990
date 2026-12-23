@@ -380,6 +380,10 @@ mapinfo: images
 # ("A|B", 12 characters a row, "" a blank one): the unofficial fan-port line and the port's author (the user's
 # choice, 2026-11-24: "colocar meu nome no port")
 ENDING_PORTLINE ?= UNOFFICIAL|FAN PORT||MSX PORT BY|RODRIGO|G. M. GARCIA
+# (ote) and what the V9990 edition's ending says behind them (tools/v9k/ote/mkv9end.py), each line 12 characters at the most, a | between two: the thanks, then the testers, 40 at the
+# most, under a heading of their own that comes with the first name. The arcade's letters have A to Z, a to z, 0 to 9, the space and . - & ' / + ( ) : and no accents: the build stops then
+ENDING_THANKS ?= THANKS TO|MSX BRASIL|OFICIAL
+ENDING_TESTERS ?=
 ending: images $(ENDING_CAP)/pal_1200.bin
 	$(VPYTHON) -I tools/msxending.py "$(SET)" $(IMG)/maincpu.bin "$(ENDING_CAP)/pal_1200.bin" "$(ENDING_CAP)/palx_1200.bin" \
 		"$(ENDING_CAP)/snap/robocop" $(BUILD)/conv/ending --rom $(BUILD)/conv/ending $(if $(ENDING_PORTLINE),--portline "$(ENDING_PORTLINE)")
@@ -554,7 +558,7 @@ rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/om0/mkfront.py $(BUILD)/conv $(BUILD)/v9k/front)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/oc0/mkpat.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(BUILD)/v9k/oc0 && cp $(BUILD)/v9k/oc0/v9zx.inc $(BUILD)/rom/)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/ot0/mkplaces.py $(BUILD)/conv $(BUILD)/v9k/q15sfx/q15.bin $(V9OT0))
-	$(if $(V9ZT_ON),$(VPYTHON) -I tools/v9k/ote/mkv9end.py --portline "$(ENDING_PORTLINE)" && cp $(BUILD)/v9k/end/v9end.inc $(BUILD)/v9k/end/v9endq.inc $(BUILD)/rom/)
+	$(if $(V9ZT_ON),$(VPYTHON) -I tools/v9k/ote/mkv9end.py --portline "$(ENDING_PORTLINE)" --thanks "$(ENDING_THANKS)" --testers "$(ENDING_TESTERS)" && cp $(BUILD)/v9k/end/v9end.inc $(BUILD)/v9k/end/v9endq.inc $(BUILD)/rom/)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field8.bin 71 $(M27)/field8_z.bin)
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)

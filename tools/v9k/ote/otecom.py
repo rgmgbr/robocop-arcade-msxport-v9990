@@ -6,7 +6,10 @@ THE PICTURE. BAC06 #1 holds the car and RoboCop (144 x 128 dots, see-through in 
 credits' column (12 characters, x 152-247), all of it on MAME's lines 56-183, black around it.
 
 THE STATES ($243800), by their first frames: 1 (953) the round's last picture fades out, a step every 4 frames; 2 (1031) this picture fades in, a step every 3; 3 (1113) stands; 4 (1119) the
-skyline goes left and the column up, a dot every 2 frames; 5 (3824) the column stands, the skyline goes on; 6 (3951) all fades out, a step every 3; 0 (4009) the round's end."""
+skyline goes left and the column up, a dot every 2 frames; 5 (3824) the column stands, the skyline goes on; 6 (3951) all fades out, a step every 3; 0 (4009) the round's end.
+
+THE PORT'S OWN LINES stand behind the arcade's credits, in the 16 empty rows before THE END, a line every two rows: up to six from the place where the MSX2 edition has them (tools/msxending.py).
+Every line more makes the column two rows longer and state 4 32 frames; what follows is the arcade's, later by as much (EXT below, frames; 0 with six lines or fewer)."""
 import os
 import struct
 import sys
@@ -29,6 +32,8 @@ S1, S2, S3, S4, S5, S6, S0 = 953, 1031, 1113, 1119, 3824, 3951, 4009            
 PIC_W, PIC_H, STRIP = 144, 128, 512
 MAME_Y, WIN = 56, 42                    # the picture's first line on MAME's frame and on the V9990's (240 lines centred on 212)
 TEXT_X, CW = 152, 12
+FREE, TESTERS = 6, 40                   # the lines of the port's own that take no time, the testers at the most
+SIGNS = {**{c: ord(c) for c in " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-&'/+():"}, **{chr(97 + k): 0x90 + k for k in range(26)}}    # what of the text ROM a line may use
 S_FIRST = -192                          # the column's line at the window's top when state 4 begins
 
 # The fades (8 bits a channel): out, a colour is max(0, c - level); in, min(c, level). The four groups of the arcade's palette have a level each: T the text's, S the sprites', A BAC06 #1's, B
@@ -49,16 +54,16 @@ def five(v):
     return (np.asarray(v).astype(int) * 31 * 2 + 255) // 510
 
 
-def level(group, f):
+def level(group, f, ext=0):
     """(kind, level) of a group at frame F of states 2 to 6: kind 0 the colour as it is, 1 min(c, level), 2 max(0, c - level)"""
     if f < S3:
         at, lv = IN2[group]
         k = (f - at) // 3
         return (1, 0) if k < 0 else (1, lv[k]) if k < len(lv) else (0, 0)
-    if f < S6:
+    if f < S6 + ext:
         return 0, 0
     at, lv = OUT6[group]
-    k = (f - at) // 3
+    k = (f - ext - at) // 3
     return (0, 0) if k < 0 else (2, lv[k]) if k < len(lv) else (2, 255)
 
 
@@ -68,14 +73,35 @@ def faded(c, kind_level):
     return c if k == 0 else np.minimum(c, v) if k == 1 else np.maximum(0, c - v)
 
 
-def places(f):
+def places(f, ext=0):
     """(the column's line at the window's top, the skyline's x) at frame F of states 2 to 6. As state 5 begins the arcade counts the skyline's step twice: two dots at frame 3825"""
     n = max(0, f - S4)
-    return S_FIRST + min(n, S5 - 1 - S4) // 2, (min(n, S6 - S4) // 2 + (f > S5)) % STRIP
+    return S_FIRST + min(n, S5 - 1 - S4 + ext) // 2, (min(n, S6 - S4 + ext) // 2 + (f > S5 + ext)) % STRIP
+
+
+def coded(line):
+    """a line of the port's own -> its 12 codes of the arcade's text ROM, in the column's middle; what the ROM has no sign for stops the build"""
+    bad = [c for c in dict.fromkeys(line) if c not in SIGNS]
+    if bad:
+        raise ValueError(f"the ending's line {line!r}: the arcade's letters have no {' '.join(f'{c} (U+{ord(c):04X})' for c in bad)}; they have A to Z, a to z, 0 to 9, the space and . - & ' / + ( ) :")
+    if len(line) > CW:
+        raise ValueError(f"the ending's line {line!r}: {len(line)} characters, the column has room for {CW}")
+    return "".join(chr(SIGNS[c]) for c in line.center(CW))
+
+
+def own_lines(portline="", thanks="", testers=""):
+    """the port's own lines, | between them in each part and an empty one between the parts; the testers under their heading"""
+    port, th, te = ([x.strip() for x in t.split("|")] if t.strip("| ") else [] for t in (portline, thanks, testers))
+    if len(te) > TESTERS:
+        raise ValueError(f"the ending: {len(te)} testers, {TESTERS} at the most")
+    out = []
+    for part in (port, th, ["TESTERS"] + te if te else []):
+        out += [""] * bool(out and part) + part
+    return out
 
 
 class Arcade:
-    def __init__(self, portline=""):
+    def __init__(self, portline="", thanks="", testers=""):
         self.prog = (BUILD / "arcade/maincpu.bin").read_bytes()
         cap = Path(os.environ.get("ENDING_CAP") or BUILD / "mame/ending")
         self.pal = palette((cap / "pal_1200.bin").read_bytes(), (cap / "palx_1200.bin").read_bytes()).astype(int)
@@ -84,7 +110,9 @@ class Arcade:
         self.car = self.layer("tiles1", [E.PF1])[64:64 + PIC_H, :PIC_W]            # palette entries, -1 see-through
         self.sky = self.layer("tiles2", E.PF2)[64:64 + PIC_H]
         self.rom = char_ROM(str(SET))
-        self.rows, self.port = self.texts(portline)
+        self.lines = own_lines(portline, thanks, testers)
+        self.rows, self.first = self.texts()
+        self.ext = 16 * 2 * max(0, len(self.lines) - FREE)                  # frames
 
     def layer(self, region, ats):
         parts, size, base = REGIONS[region]
@@ -100,26 +128,21 @@ class Arcade:
                 out[y:y + 16, x:x + 16] = np.where(t > 0, base + (w >> 12) * 16 + t, -1)
         return out
 
-    def texts(self, portline):
-        """(the credits' rows, each 12 character codes, the port's lines among them; where those stand: tools/msxending.py's places, the MSX2 edition's)"""
+    def texts(self):
+        """(the credits' rows, each 12 character codes, the port's lines among them; the row of the first of those)"""
         rows = E.credits(self.prog)
         shown = ["".join(E.show(ord(c)) for c in t) for t, _ in rows]
         text = [t or " " * CW for t, _ in rows]
-        port = portline.split("|") if portline else []
-        at = {}
-        if port:
-            end = next(i for i, t in enumerate(shown) if t.strip() == "THE")
-            last = max(i for i, (t, _) in enumerate(rows) if t and i < end)
-            first = last + 1 + max(1, (end - last - 1 - 2 * len(port) + 1) // 2)
-            if len(port) > 8 or first + 2 * len(port) - 2 >= end:
-                raise ValueError("the port's lines reach THE END")
-            for k, r in enumerate(port):
-                if r.strip():
-                    if len(r) > CW or rows[first + 2 * k][0]:
-                        raise ValueError(f"the port's line {r!r}: too long, or over a credit")
-                    text[first + 2 * k] = "".join(chr(0x90 + ord(c) - 97 if "a" <= c <= "z" else ord(c)) for c in r.center(CW))
-                    at[first + 2 * k] = r
-        return text, at
+        end = next(i for i, t in enumerate(shown) if t.strip() == "THE")
+        last = max(i for i, (t, _) in enumerate(rows) if t and i < end)
+        n = len(self.lines)
+        first = last + 1 + max(1, (end - last - 1 - 2 * min(n, FREE) + 1) // 2)
+        text[end:end] = [" " * CW] * (2 * max(0, n - FREE))
+        for k, r in enumerate(self.lines):
+            if text[first + 2 * k].strip() or first + 2 * k >= end + 2 * max(0, n - FREE) - 1:
+                raise ValueError(f"the ending: the port's line {k + 1} of {n} stands over the arcade's")
+            text[first + 2 * k] = coded(r)
+        return text, first
 
     def glyph(self, c):
         return np.array(char_pens(self.rom, ord(c)))
