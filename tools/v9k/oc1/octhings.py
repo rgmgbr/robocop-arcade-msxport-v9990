@@ -171,7 +171,7 @@ def main(argv):
                     cost[near.pop()][tr["en"] - nx["en"]] += 1
         for (s, v), q in by.items():
             rr = stays(q)
-            if v[0] == LASER:                   # (its frame 1 is the lamp on the floor; the beam: frames 2 to 5, 2 ticks each)
+            if v[0] == LASER:                   # (its frame 1 is the lamp at the ceiling; the beam: frames 2 to 5, 2 ticks each)
                 off = [a for a in rr if a[0] == 1 and a[2] - a[1] > 8]
                 for a, b in zip(off, off[1:]):
                     beam[v[1]][b[1] - a[2] - 1] += 1

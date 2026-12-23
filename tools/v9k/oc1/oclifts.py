@@ -18,20 +18,24 @@ from occom import J  # noqa: E402
 FLOORS = (1248, 1136, 1008, 880, 752, 624, 480)
 
 
+COLS = ((721, 0), (737, 0), (273, 1), (289, 1))       # the lifts' two columns of cells at the right and at the left
+
+
 def cages(run, t, tr):
     """[(x of the left column, y of the top, cells)] of the cages in the list, in the world: two columns of five cells each"""
-    by = collections.defaultdict(list)
+    by = collections.defaultdict(dict)
     for code, pal, fx, fy, x, y, i, ow in J.spr_cells(run.ticks[t][2], run.own[t][1]):
         if ow == "l":
-            by[x // 128].append((y, x, code))
+            dx, side = min(((x + tr["cx"] - c + 256) % 512 - 256, k) for c, k in COLS if (x + tr["cx"] - c) % 512 == 0)
+            by[side][(y - 28 + 160) % 512 - 160 + 28 + tr["cy"], x % 512] = code            # (the list's places are modulo 512)
     out = []
-    for v in by.values():
-        v.sort()
+    for side, v in by.items():
+        v = sorted(v.items())
         while v:
-            y0, x0 = v[0][0], min(q[1] for q in v)
-            c = [q for q in v if q[0] < y0 + 80]
+            y0 = v[0][0][0]
+            c = [q for q in v if q[0][0] < y0 + 80]
             v = v[len(c):]
-            out.append((x0 + tr["cx"], y0 + tr["cy"], c))
+            out.append(((721, 273)[side], y0, c))
     return out
 
 
