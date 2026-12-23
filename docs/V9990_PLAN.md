@@ -12493,3 +12493,19 @@ The rules' half of step om5, and the gate's rows of om4's second half, made whil
 **Noted of the closed or sent rounds, not mended:** on rounds 1, 2, 4 and 5 nobody fires or hits while he dies, and shots stay in the air at a new life. For rounds 8 and 9, when they are made: msx/fighters.inc `fla_box`, msx/boss6l.asm and msx/ed25.asm ask $1D for types whose class is 0; `flb2` spares his state 6; the bombs' waiting slots.
 
 **Left to om4's second half, once the round is drawn:** more of the crowd at once under the HUD (the trooper's frame 3 is 33 px wide on one line and takes three sprites; the HI score's digits could share a block fewer), the enemies' shots giving way where a line passes 16, the count on the real sprite table with a score over 100,000, and the spike's sound $29, which has no record in the effects yet.
+
+## OM4B (2026-12-23): more of round 7's crowd at once: the flying trooper in two sprites a line, the HUD's first row in eight; no test ROM
+
+With up to eleven troopers under the HUD's top group and 16 sprites a line, whoever does not fit waits outside, so each sprite saved on those lines is a trooper more on the screen. Two were found, both by round 7's own data and code.
+
+**What it is now:**
+- **The flying trooper's widest picture** ($08's frame 3, 33 px wide on one line) was three sprites on that line. It is cut into two a line, one dot of his boot left out (tools/v9k/om3/om3_sprites.py `two_a_line`; the only dot of the round's sprites that is not the arcade's). The gate's row `g5_08` says two.
+- **HI's digits.** The shared head's blocks (map 1's, one table for all rounds) stand on columns 16, 18 and 20, HI's six digits on columns 15 to 20, so that from 100,000 points on they took a fourth block. On round 7 the three blocks begin on columns 15, 17 and 19: the first row is **eight sprites from 10,000 points on**, not nine from 100,000 on. From a million points on HI's seventh digit has a block of its own, and the gate counts it (`g5_hum`).
+- **Round 7's own copy of the quick HUD:** msx/v9k/v9hud4q.asm is built twice, for rounds 4 and 5 as before (FAR37) and with `V9R7` 1 at the end of msx/v9k/v9mach7.asm (FAR49). The copy also does the whole HUD (a round's start, a new life), since the shared code knows the head's blocks alone. STAGE CLEAR keeps the shared way (FAR34's `sc_hud`): nobody is left to make room for.
+
+**Verified (V), in the small machine:**
+- **V [OM4B] the gain** (r7cmp.py --gate over n7n, n7s, n7t, n7p, n7f: 77,369 of the arcade's object-ticks): missing 37.0 % with nine sprites, **30.4 % with eight**, 29.9 % with seven (the blocks moved by half a height as well: not worth the difference). The numbers with eight are the build's own, not an estimate.
+- **V [OM4B] every dot and every entry of the sprite table** as the model's (r7pix.py): n7s and n7t from their ticks 2000 on (822 pictures), a whole round with STAGE CLEAR, a death with its windows; the score led over 9,990, 10,000, 49,900, 50,100, 99,900, 100,000, 999,900, 1,000,000 and back to 0 (tests/test_om4c.py, with two wrong inputs; the first draft lost the 10,000s' first digit until the next change of a block, and r7pix.py told it).
+- **V [OM4B] everybody comes in** (r7wait.py): 92 places, the longest queue 22 (24 before), empty after 94 ticks at most, the boss after 74 at most.
+- **V [OM4B] nothing else moved:** the ROM differs from the build before in round 7's three banks alone (FAR45, FAR47, FAR49).
+

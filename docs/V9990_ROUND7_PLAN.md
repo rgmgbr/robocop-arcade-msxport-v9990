@@ -122,6 +122,10 @@ draws it from om3's data. om4 in two halves: the rules' (OM4A: everybody in, aga
 drawing of the crowd and the objects and the spike's sound after it. om5 in two halves as well: the rules' (OM5A: the boss, the shots, the bombs, the gate's rows) done; his
 drawing, the arena and the end after om2.
 
+**Since then (2026-12-23):** the round is drawn from its own data (om2's second part, its first half: the layers, RoboCop, the crowd, the bullets, the flights); the crowd has two sprites a line
+more (OM4B: the flying trooper, the HUD's first row). Side by side now, since the user's budget allows it until 2026-12-29: the round's own objects drawn (om2b), the boss drawn (om5b), the sound by map
+1's standard (om4s). Files that do not overlap, one merge at a time.
+
 ## 5. What each step found
 
 Each step adds its section at the end of docs/V9990_PLAN.md; the plan here keeps only what changes the design.

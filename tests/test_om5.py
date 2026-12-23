@@ -345,13 +345,14 @@ class Rows(unittest.TestCase):
             t = ctypes.cast(k.L.m_ptr(k.m, 2), ctypes.POINTER(ctypes.c_uint8))
             y = [t[0x3FE00 + 4 * i] + 1 & 255 for i in range(125) if not t[0x3FE00 + 4 * i + 3] & 0x10]
             n[score] = y.count(0), y.count(16)                              # (its two rows of blocks; somebody else stands on neither)
-        a = far(47, "g5_hud")[0]
-        v = rom(labels(PRE + ".labels")["FAR47_BANK"], a, 7)
+        v, w = (rom(labels(PRE + ".labels")["FAR47_BANK"], far(47, k)[0], 7) for k in ("g5_hud", "g5_hum"))
         now = v[2], v[2] + v[4]
-        self.assertEqual((v[0], v[2] + v[4] + v[6]), (3, 0))
-        self.assertEqual(max(q[0] for q in n.values()), now[0], n)
-        self.assertEqual(max(q[1] for q in n.values()), now[1], n)
-        self.assertLess(n[0, 0, 0, 0][0], now[0])                           # (what an empty score hides: a gate made by it counted eight)
+        self.assertEqual((v[0], (v[2] + v[4] + v[6]) & 255), (3, 0))
+        self.assertEqual((w[0], w[1], (w[2] + w[4]) & 255), (2, v[1], 0))
+        self.assertEqual(max(q[0] for s, q in n.items() if not s[0]), now[0], n)
+        self.assertEqual(max(q[1] for q in n.values()), now[1] & 255, n)
+        self.assertEqual(n[0x01, 0x50, 0x34, 0x12][0], now[0] + w[2], n)    # (from a million points on: HI's first digit)
+        self.assertLess(n[0, 0, 0, 0][0], now[0])                           # (what an empty score hides: a gate made by it counted seven)
 
 
 # a recording of MAME's played by its keys, the crowd's gate off: the least share of the enemies' ticks the same, the least hits on him on the same tick, the ticks of

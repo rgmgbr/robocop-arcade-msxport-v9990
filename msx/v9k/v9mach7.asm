@@ -14,12 +14,16 @@
         include "v9ram.inc"     ; the renderer's RAM and the V9990's ports
         include "v9rjt.inc"     ; page 0's jump table
         include "v9mt.inc"
+        include "far30x.inc"
         include "far31x.inc"    ; FAR31's own labels (page 0's code)
+        include "far34x.inc"
         include "v9ovf.inc"
         include "v9ram4.inc"    ; page 0, the segments, the hooks
         include "v9ram7.inc"
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
         include "T7_pens.inc"   ; the windows' black pen
+
+V9R7:      equ 1                ; (msx/v9k/v9hud4q.asm)
 
         if (EB_LEN != 16) | (en_y != en_x+2)
         error "msx/v9k/v9mach7.asm: the bullets' table or a block's fields moved"
@@ -31,6 +35,10 @@
         org FAR_AT
         jp m7_set               ; FAR_AT+0 (FAR45's r4_set, at the set's load: page 0 on V9_SEG, R4_SEG's copy made and msx/v9k/v9r4.asm's pieces
                                 ;   over it; every register free but IX, IY)
+        jp r4_hudq              ; FAR_AT+3 (page 0's m4_hfx: a changed HUD)
+        if $ != r7_hudq49+3
+        error "msx/v9k/v9mach7.asm: r4_hudq off msx/v9k/v9ram7.inc"
+        endif
 m7_set: ld hl,m7_ovl
         jp m4_lay
         include "v9lay4.inc"
@@ -1229,4 +1237,5 @@ m7d_e:  org m7d_o+(m7d_e-m7d_s)
         nop
         nop
         dw 0
+        include "v9hud4q.asm"   ; (om4c) the HUD's quick way, round 7's
 m7_x:                           ; FAR49's end
