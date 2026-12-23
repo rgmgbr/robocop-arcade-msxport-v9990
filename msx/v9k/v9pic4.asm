@@ -169,9 +169,13 @@ q4so2:  ld hl,nsat
         jp T4_16
         endif
 
-        if V9R5
+        if V9R5 | V9R8
 q4_bar: call q4_st              ; (nf4) the bar $11: its frame is its length, 1 to 5 (0: gone); killed, it is hidden while its ground stays
+        if V9R8                 ; (oc2b) 1 to 6 on map 6
+        cp 7
+        else
         cp 6
+        endif
         ret nc
         or a
         ret z
@@ -186,14 +190,18 @@ q4_bar: call q4_st              ; (nf4) the bar $11: its frame is its length, 1 
         pop bc
         ret c
         ld d,0
+        if V9R8
+        ld hl,N8_BAR-1
+        else
         ld hl,N3_BAR-1
+        endif
         add hl,de
         jr q4_ent
         endif
 q4_one:                        ; IX -> a crate, a drum or a pickup, C its index: its marker, then itself
         ld a,(ix+SO_KIND)
         cp 2
-        if V9R5
+        if V9R5 | V9R8
         jr z,q4_bar
         endif
         ret nc
@@ -242,7 +250,14 @@ q4o3:   push bc                 ; C, its index, for q4_ent
 q4_rec:                        ; A = a solid type, C its index: its record at the anchor
         ld l,a
         ld h,0
+        if V9R8                 ; (oc2b) while layer A is the big robots' bank 3 is theirs: the crate and the can of the top floor in other banks
+        ld de,N8_SOLF
+        ld a,(M4_AR)
+        or a
+        jr nz,q4r8
+        endif
         ld de,M4_SOL
+q4r8:
         add hl,de
 q4_ent:                        ; HL = a solid's record, C = its index: the record, green while it is the solid in
         ld a,(m3_flt)           ; its hit flash (msx/far6.asm m3_brk, m3_bfl: m3_fli its index + 1, m3_flt the pictures

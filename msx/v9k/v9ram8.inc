@@ -23,7 +23,8 @@ m8_wp:     equ M8_W+5           ; the rows of the robots' names that are still t
 m8_gf:     equ M8_W+6           ; the pictures of the twelve beams and spikes as layer A has them, by m8_grp
 m8_gt:     equ M8_W+18          ; three of them for the group in hand
 m8_bh:     equ M8_W+21          ; 1: a beam or a spike stands near the window: who is behind layer A has bit 5
-M8_WN:     equ 22
+m8_ts:     equ M8_W+22          ; the turrets' energies and their hits' two ticks, by slot (msx/v9k/v9pic8.asm m8_tu1)
+M8_WN:     equ 22+24
         if (M8_W+M8_WN > M8_WE) | (M8_B3+45 > M8_W) | (P4_KA1_N != 176) | (P4_KA2 != 1088) | (P4_KB2+P4_KB2_N != 1328) | (P4_KB1 != 1456)
         error "msx/v9k/v9ram8.inc: the holes in map 6's keys' map are not where these rooms stand"
         endif

@@ -405,6 +405,168 @@ m8w2:   ld (hl),a
         djnz m8w1
         ret
 
+; ======================================================================================================================
+; the round's own sprites (build/archive/oc3/format.md 6, 7)
+
+; --- the lifts' cages (H4_LIFT: behind RoboCop, in front of whoever stands in one): the lift's x and the height it is drawn at (msx/lift_far.asm)
+m8_cag: ld ix,LF_RAM
+        ld b,6
+m8c1:   ld a,(ix+0)             ; there (80h) and shown (40h)
+        cpl
+        and 0C0h
+        jr nz,m8c2
+        push bc
+        ld bc,N8_CAGE
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld e,(ix+12)
+        ld d,(ix+13)
+        call M4_OBJ
+        pop bc
+m8c2:   ld de,LF_LEN
+        add ix,de
+        djnz m8c1
+        ret
+
+; --- the turrets $1F, 34 of the 46 fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S a slot's five), behind the enemies (H4_L1)
+m8_tur: ld hl,FF_ST
+        ld ix,m8_fit
+        ld b,46                 ; (m8_fit's records)
+m8t1:   ld a,(hl)               ; waiting (0), gone (FFh), or 1 + its slot
+        dec a
+        cp FF_SLOTS
+        jr nc,m8t2
+        ld e,a
+        ld a,(ix+1)             ; (a beam or a spike: no place here)
+        or a
+        jr z,m8t2
+        ld a,e
+        push hl
+        push bc
+        call m8_tu1
+        pop bc
+        pop hl
+m8t2:   inc l
+        ld de,4
+        add ix,de
+        djnz m8t1
+        ret
+m8_tu1: ld c,a                  ; A = its slot, IX -> its place
+        add a,a
+        add a,a
+        add a,c
+        ld l,a
+        ld h,0
+        ld de,FF_S
+        add hl,de
+        ld b,(hl)               ; (its ticks in bits 4 and 5)
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)               ; its picture, 1 on
+        dec a
+        cp 7
+        ret nc
+        push af
+; Green in the tick of a hit that leaves it alive and in the next one, as round 7's (msx/v9k/v9mach7.asm m7_fx): a picture that finds less energy than the
+; one before does. m8_ts, by slot: its energy in bits 4 to 7, bit 2 while the two ticks run, bits 0-1 its own ticks' count then
+        inc hl
+        ld a,(hl)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld e,a                  ; E = its energy
+        ld a,b
+        rrca
+        rrca
+        rrca
+        rrca
+        and 3
+        ld d,a                  ; D = its ticks' count
+        ld b,0
+        ld hl,m8_ts
+        add hl,bc
+        ld a,(hl)
+        and 0F0h
+        cp e
+        jr z,m8t4
+        ld a,e
+        jr c,m8t3               ; (more than before: it has just come)
+        or 4
+        or d
+m8t3:   ld (hl),a
+m8t4:   bit 2,(hl)
+        jr z,m8t6
+        ld a,d
+        sub (hl)
+        and 3
+        cp 2
+        jr nc,m8t5
+        inc b                   ; B = 1: green
+        jr m8t6
+m8t5:   res 2,(hl)
+m8t6:   ld e,(ix+2)             ; a piece on the HUD's lines (its first under N8_TUR_Y0, its last past N8_TUR_Y1) has its colours in bank 1. It is the
+        ld d,(ix+3)             ; same 16 x 16 at y - 15 in every picture
+        ld hl,(camyw)
+        ex de,hl
+        or a
+        sbc hl,de
+        ex de,hl                ; DE = y - camyw
+        ld hl,N8_TURTOP
+        ld a,d
+        or a
+        jr nz,m8t7
+        ld a,e
+        sub N8_TUR_Y0+15
+        cp N8_TUR_Y1-15-N8_TUR_Y0+1
+        jr nc,m8t7
+        ld hl,N8_TURRET
+m8t7:   pop af
+        push bc
+        call m7_no
+        pop af                  ; (A = 1: green)
+        ld l,(ix+0)
+        ld h,(ix+1)
+        ld e,(ix+2)
+        ld d,(ix+3)
+        jp m7r3
+
+; --- the list is whole (msx/v9k/v9mach7.asm m7_end), and layer A shows a beam or a spike: everybody from the enemies on stands behind it (bit 5), who is
+; before them in the table stands before it. (The V9990 takes a dot's first sprite, then asks that one's bit: nobody without it may stand behind one that
+; has it. The groups that give way on a full line are the only ones that do.)
+m8_beh: ld a,(m7_ge)
+        ld l,a
+        ld a,(nsat)
+        sub l
+        ret z
+        ld b,a
+        call m7_ent
+        inc hl
+        inc hl
+        inc hl
+        ld de,4
+m8b1:   set 5,(hl)
+        add hl,de
+        djnz m8b1
+        ret
+m8_bms: dw DBM_S0, DBM_S1, DBM_S2, DBM_S3, DBM_S4, DBM_S5, DBM_S6, DBM_S7, DBM_S8       ; the dome robots' bombs (m7_bmb)
+        if ($-m8_bms != 2*DBM_N6) | ((FF_ST & 255)+46 > 256) | (FF_SLOTS > 24)
+        error "msx/v9k/v9pic8.asm: the bombs' or the fixed fighters' places moved"
+        endif
+m8_fit:                         ; the 46 fixed fighters' places by record, 0 for a beam or a spike (tools/mkrom.py's ff_tab.inc ff_m6: tests/test_oc2b.py)
+        dw 263,1055, 327,1055, 375,1055, 423,1055, 487,1055, 0,0
+        dw 0,0, 0,0, 0,0, 0,0, 0,0, 0,0
+        dw 0,0, 0,0, 695,1055, 759,1055, 759,1167, 679,927
+        dw 759,927, 487,927, 0,0, 0,0, 0,0, 263,799
+        dw 311,799, 455,799, 519,799, 615,799, 711,799, 759,671
+        dw 711,671, 679,671, 583,671, 487,671, 375,671, 263,671
+        dw 343,543, 375,543, 407,543, 439,543, 471,543, 519,543
+        dw 551,543, 583,543, 615,543, 759,543
+        if $-m8_fit != 4*46
+        error "msx/v9k/v9pic8.asm: m8_fit is not 46 records"
+        endif
+
         include "T8_grid.inc"   ; n8_beam, n8_spike: by picture (0: empty), row by row, two names a row, one byte each (tools/v9k/oc2b/mkv9p8.py)
         include "T8_rob.inc"    ; n8_b3robots, n8_b3walk; n8_rbob (step oc5's)
 

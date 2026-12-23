@@ -290,7 +290,10 @@ m7_ent: ld h,0                  ; L = an entry: HL -> it (DE spent; Z kept)
 ; and 5 move the enemies' shots alone (msx/v9k/v9pic4.asm r4_solb). Not while the boss hides somebody (msx/v9k/v9boss7.asm b7_cam)
 m7_end:
         if V9R8
-        ld a,(m7_at)            ; (oc2: none: the shots begin behind the explosions)
+        ld a,(m8_bh)            ; (oc2b) a beam or a spike near the window: who stands behind it is behind layer A
+        or a
+        call nz,m8_beh
+        ld a,(m7_at)            ; (no covering cells on map 6: the shots begin behind the explosions)
         else
         ld a,(nsat)
         push af
@@ -313,9 +316,11 @@ m7n2:   call c,m7_cov
         add a,(hl)
         endif
         ld (g_ebs),a            ; the shots begin behind the covering cells, his own first (g_ebe, their end: m7_bmb's)
+        if V9R8 = 0             ; (oc2b: on map 6 every sprite stands before the big robots)
         ld a,(m7_b5)            ; (om5b) the boss stands there: the table's last entries are who is behind layer A. An entry in front of it past those
         dec a                   ; would be hidden by theirs where he hides them (openMSX; no manual says): nothing gives way, and they lose what is lost
         ret z                   ; (ck7a: 2 is not 1: he is past the window's edge, but for 7 columns at the most)
+        endif
         call M7_OV
         ret nc                  ; (no line has more than 16)
         xor a
@@ -650,6 +655,22 @@ m7k2:   ld h,a
 m7_bmb: ld a,(J7_SQ)
         and 3
         jr nz,m7b0
+        if V9R8
+        ld hl,m8_bms            ; (oc2b) map 6's nine places (msx/ram.inc DBM_N6)
+        ld b,DBM_N6
+m8bm1:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        push bc
+        push de
+        pop ix
+        call m7b1
+        pop bc
+        pop hl
+        djnz m8bm1
+        else
         ld ix,DBM_S0
         call m7b1
         ld ix,DBM_S1
@@ -658,6 +679,7 @@ m7_bmb: ld a,(J7_SQ)
         call m7b1
         ld ix,DBM_S3
         call m7b1
+        endif
 m7b0:   ld a,(nsat)             ; (om4d) the shots' group ends here (m7_end)
         ld (g_ebe),a
         or a
@@ -712,7 +734,7 @@ m7b3:   ex de,hl
 m7_l3:  ld a,(nsat)             ; (om4d) the grenades' group ends here (m7_end)
         ld (m7_ge),a
         if V9R8
-        ret                     ; (oc2: the spikes, the lasers and the lift cages of map 6 are step oc5's)
+        ret                     ; (oc2b: map 6's spikes and beams are layer A's: msx/v9k/v9pic8.asm m8_gr)
         else
         ld bc,3*256+M7_SPK
         ld ix,m7_fit+4*M7_SPK
@@ -801,22 +823,20 @@ m7_lit: dw 775                  ; each light: the camera as it comes, its first 
 
 ; --- behind the enemies (H4_L1): the turrets, the robots with their fire, the police car
 m7_l1:
-        if V9R8 = 0             ; (oc2: map 6's 34 turrets are step oc5's)
+        if V9R8                 ; (oc2b) map 6: the turrets alone (its dome robots are men of the crowd: h8_om8)
+        jp m8_tur
+        else
         ld bc,3*256
         ld ix,m7_fit
         call m7_ff
         ld bc,7*256+6
         ld ix,m7_fit+4*6
         call m7_ff
-        endif
         ld a,(RBM_AT+2*(SL_LEN-1))              ; (msx/far23.asm RB_BLK, RB_ON: two blocks from en_type on, then the two en_on)
         ld ix,RBM_AT-1
         call m7_rob
         ld a,(RBM_AT+2*(SL_LEN-1)+1)
         ld ix,RBM_AT-1+SL_LEN-1
-        if V9R8
-        jp m7_rob
-        else
         call m7_rob
         ld hl,(camxw)                           ; the car at (295, 479), its roof light by an_phase (msx/v9k/v9map7.asm r4_rnd)
         ld de,295+P4_CAR_X1
@@ -833,6 +853,7 @@ m7_l1:
         endif
 m7_rob: or a                    ; a robot: its fire over its open picture, then itself; both green in the tick after a hit alone (MAME n7s 2358, n7n 1341)
         ret z
+m7_ro1:                         ; (oc2b) IX = one that is there
         ld a,(ix+en_hid-en_on)
         or a
         ret nz
@@ -1086,7 +1107,12 @@ h7_osh: ld a,(ix+0)             ; (msx/v9k/v9r.asm obj_shots, IX = a place of th
 h7_l4:  ld a,(nsat)
         ld (m7_at),a
         ret
-h7_lft: ld a,(nsat)             ; (om4d; H4_LIFT, behind RoboCop) the grenades' first entry
+h7_lft:
+        if V9R8
+        ld hl,m8_cag            ; (oc2b) the lifts' cages first, in front of the people
+        call h7_far
+        endif
+        ld a,(nsat)             ; (om4d; H4_LIFT, behind RoboCop) the grenades' first entry
         ld (m7_gs),a
         ret
 h7_end: ld hl,m7_end            ; the list is whole
@@ -1188,6 +1214,17 @@ h7_om8: ld b,a
         jp nc,X31_m2_om8
         pop de                  ; (os_vis's rest is not wanted)
         ld hl,m7_tnk
+        jr h7fr
+        else
+; --- (oc2b) a man of the crowd (msx/v9k/v9r.asm os_vis at its types' table: M2JT+3; A = the table's bank, HL -> his type's row, IX = his slot): map 6's
+; dome robot $1C is one (oc4: msx/v9k/v9gate8.inc), with round 7's own numbers and its fire in front of it
+h8_om8: ld b,a
+        ld a,(ix+en_type-en_on)
+        cp 01Ch
+        ld a,b
+        jp nz,X31_m2_om8
+        pop de                  ; (os_vis's rest is not wanted)
+        ld hl,m7_ro1
         jr h7fr
         endif
 h7_l1:  ld hl,m7_l1
@@ -1489,8 +1526,10 @@ m7d_e:  org m7d_o+(m7d_e-m7d_s)
         jp h7_l3
         dw H4_L1, 3
         jp h7_l1
-        if V9R8 = 0
         dw M2JT+3, 3
+        if V9R8
+        jp h8_om8
+        else
         jp h7_om8
         endif
         dw H4_END, 3
