@@ -7,7 +7,7 @@ The HUD's top group leaves this bank alone on this round: on a map that is climb
 its own colours (rounds 4 to 7: 14 and 15, the weapon's icon's blues) would be lost to the scenery. They stand in bank 1's 4 and 8, as on round
 2 (oc3_hud.py). The black is pen 0, the backdrop. A scene is a stretch of the climb (CUTS, the camera's y); round 4's rule stands: a pixel keeps one entry over
 the whole map, and an item (a colour in the scenes that see it) takes only an entry of one colour over all of them, so that nothing
-on the screen changes at a cut. The rule of the colours is jy3_bank0.py's, the search nf3_tune.py's."""
+on the screen changes at a cut. Over the search's scenes stands one more, by eye: the top floor's (TOP), with a yellow of its own. The rule of the colours is jy3_bank0.py's, the search nf3_tune.py's."""
 import sys
 from pathlib import Path
 
@@ -25,6 +25,10 @@ ALL5 = B4.ALL5
 CUTS = (900,)                               # the cuts by the camera's y, from the ground up: scene 0 is the ground floor's, from the camera's y 900 on down.
                                             # Its glass bricks (world y 1152 on, in the window from 905 on) are the round's only teal, and the red of the upper
                                             # floors' signs is not seen there: one entry serves both. (Further cuts gained nothing in the search.)
+TOP = 329                                   # one cut more, by eye: the top floor's scene, under this camera y. The black and yellow stripes of its shaft (world y 292-364) are the
+TOP_E, TOP_C = 9, (11, 13, 0)               # map's only yellow, come into the window at camera y 328, and went to a green (dE 21 to 37); the last keypad's green light, entry 9's
+YELLOW = ((71, 90, 0), (90, 104, 0), (104, 123, 1))      # only wearer, has left it at 329. So that entry is the lights' below the cut and the stripes' over it
+SCENES = CUTS + (TOP,)
 MARGIN = 4                                  # a pixel seen so near a cut is seen across it (the lifts move the camera 2 a tick)
 R0, R1 = J.WIN0, J.WIN0 + J.WINH
 THINGS = {"cage": 9.0}                      # its pictures' weight beside the scenery's (one or two stand on the screen in half of the ticks)
@@ -135,12 +139,25 @@ def nearest(S, P):
     return out
 
 
+def top_scene(view, banks, idx, pens):
+    """The top floor's scene behind the search's: its bank, and the stripes' pixels moved to its yellow. Nobody may see either colour in the other's scene."""
+    pen = [p for p in range(len(view.pal)) if tuple(int(v) for v in view.pal[p]) in YELLOW]
+    yellow = np.isin(view.layers[0], pen) & (view.W[0] > 0)
+    lights = (idx == TOP_E) & (view.W[0] > 0)
+    rows = lambda m: np.where(m.any(1))[0]                                                                # noqa: E731
+    assert yellow.any() and rows(yellow).max() - R0 < TOP <= rows(lights).min() - R1 + 1, "a wearer of the top scene's entry shows on both sides of its cut"
+    assert not any(TOP_E in p.values() for p in pens.values()), "a sprite wears the top scene's entry"
+    banks, idx = np.concatenate([banks, banks[-1:]]), idx.copy()
+    banks[-1, TOP_E], idx[yellow] = TOP_C, TOP_E
+    return banks, idx
+
+
 def loss(view, banks, idx):
     """The scenery's mean dE as the cameras see it, by floor (the window's middle): {the floor's top (world y): (mean, the share over 10)}."""
     lp, lb = V.lab(view.pal.astype(np.float64)), np.stack([V.lab(V.shown(b)) for b in banks])
     tot = {}
     for (cx, cy), n in sorted(view.cams.items())[::5]:
-        at, s = np.s_[cy + R0:cy + R1, cx:cx + 256], scene_of(cx, cy, view.cuts)
+        at, s = np.s_[cy + R0:cy + R1, cx:cx + 256], scene_of(cx, cy, SCENES if len(banks) > view.ns else view.cuts)
         d = np.sqrt(((lp[view.layers[0][at]] - lb[s][idx[at]]) ** 2).sum(-1))
         r = tot.setdefault((cy + R0 + J.WINH // 2) // 128 * 128, [0.0, 0, 0])
         r[0], r[1], r[2] = r[0] + float(d.sum()), r[1] + d.size, r[2] + int((d > 10).sum())
@@ -198,6 +215,8 @@ def fit(seeds=range(4), view=None, kicks=KICKS, start=START, lam=TU.LAM, log=Fal
     pens = {}
     for k, it in enumerate(ti):
         pens.setdefault(it["layer"], {})[it["pen"]] = int(a[off + k])
+    if start is not None:
+        banks, idx = top_scene(view, banks, idx, pens)
     rep = {"floors": loss(view, banks, idx)}
     for q in ("back", "cage"):
         rep[q] = B4.de(S, P, a, lambda i, q=q: i["layer"] == q)
