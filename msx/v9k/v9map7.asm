@@ -544,8 +544,9 @@ r4_names:                       ; (the interrupts off) both layers' names 0 (7C0
         otir
         ret
 r7_names:                       ; (the interrupts off) the names blank, then the boss's place's into layer B's first rows, which the walk never shows:
-        if V9R8
-        jp r4_names             ; (oc2: map 6 has no such place)
+        if V9R8                 ; (oc2: map 6 has no such place; the fill ended before the columns' writes, as below)
+        call r4_names
+        jp r4_ce
         else
         call r4_names           ; the switch is the scrolls' alone (msx/v9k/v9r4.asm m4_cam)
         call r4_ce

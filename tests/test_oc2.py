@@ -4,6 +4,7 @@ must refuse it.
 - the choices of a bank by the map stand behind everything else of their banks, so that what the closed rounds run stays at its place; FAR50's entries stand in FAR35's order, FAR51's, FAR52's
   and FAR53's in their models';
 - tools/v9k/oc2/r8guard.py, the closed rounds' guard, tells one changed instruction;
+- the boss point run with invented crowds: the round's tune plays on while a record waits, 600 ticks at the most; its fade, 63 ticks, the robots; nobody comes in at the end of their fight;
 - played in the small machine (tools/v9k/sim): the 8 key and round 7's end lead to round 8's text at the arcade's rows, RoboCop's start and thirty ticks a second; the score, the lives and the
   energy go over; the pilot (tools/v9k/oc2/r8pilot.py) goes up the six lifts, both big robots come 63 ticks after the boss point, fall, and the clear comes 123 ticks after the last one's energy
   is 0, with the arcade's sounds at its moments, 60,000 points, the record and the front: no round 9; he comes back where he died, on a lift that goes on with him; his last life leads to the
@@ -16,7 +17,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/sim"), str(ROOT / "tools/v9k/oc2")]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/sim"), str(ROOT / "tools/v9k/oc2"), str(ROOT / "tools/v9k/nf0")]
+import z80mini  # noqa: E402
+from test_eq1s import World  # noqa: E402
 from test_eq1w import labels, newest  # noqa: E402
 
 PRE = newest()
@@ -38,7 +41,7 @@ def behind(lab, news, end=0xC000):
 
 @unittest.skipUnless(PRE, "no build with round 8 and its label files")
 class Banks(unittest.TestCase):
-    NEW = {"": ("gi_d7", "gi_d71", "ecl_v96", "ecl_v97"), "35": ("r4_od", "r4od1")}         # (FAR2's and FAR35's)
+    NEW = {"2": ("x_gi_d7", "gi_d71", "x_ecl_v96", "ecl_v97"), "35": ("r4_od", "r4od1")}
 
     @classmethod
     def setUpClass(cls):
@@ -50,12 +53,12 @@ class Banks(unittest.TestCase):
         return {k: v for k, v in labels(f"{PRE}.far{n}.labels").items() if 0xA000 <= v < 0xC000 and self.g.get(k) != v and not re.match(r"X\d+_|M2X_", k)}
 
     def test_the_new_choices_are_the_last(self):
-        """in FAR35 (round 4's bank): nothing of the round behind r4_od but the bank's end"""
-        lab = self.own("35")
-        self.assertEqual([k for k in behind(lab, self.NEW["35"]) if k != "r4_x"], [])
-        self.assertIn("r4_x", behind(lab, self.NEW["35"]))
-        wrong = dict(lab, m4_late=lab["r4_od"] + 5)
-        self.assertEqual([k for k in behind(wrong, self.NEW["35"]) if k != "r4_x"], ["m4_late"])
+        """in FAR2 (the start's keys, the clear's sounds) and FAR35 (round 4's bank): nothing behind the new ones but FAR35's end"""
+        for n, last in (("2", []), ("35", ["r4_x"])):
+            lab = self.own(n)
+            self.assertEqual(behind(lab, self.NEW[n]), last, n)
+            wrong = dict(lab, m4_late=lab[self.NEW[n][0]] + 5)
+            self.assertEqual(behind(wrong, self.NEW[n]), ["m4_late"] + last)
 
     def heads(self, a, b, n):
         """the first N entries (jp's) of two banks: (how many of A's are jumps, how many of B's)"""
@@ -74,6 +77,69 @@ class Banks(unittest.TestCase):
         """no two rounds share a bank of rules: FAR50 to FAR53 are four banks more, none of the others'"""
         ns = [self.g[f"FAR{n}_BANK"] for n in (35, 41, 45, 50, 36, 43, 47, 51, 48, 52, 49, 53)]
         self.assertEqual(len(set(ns)), len(ns))
+
+
+@unittest.skipUnless(PRE, "no build with round 8 and its label files")
+class Wait(unittest.TestCase):
+    """the boss point (msx/v9k/v9boss8.asm x_b6_vt) in a small Z80, the robots' own routines as traps: the round's tune plays on while a record waits, its fade comes in the tick in which none does,
+    the robots with their tune 63 ticks later; with little left of both nobody comes in any more"""
+    def world(self):
+        self.lab = {**labels(PRE + ".labels"), **labels(PRE + ".far53.labels")}
+        w = World(Path(PRE + ".rom").read_bytes()[self.lab["FAR53_BANK"] * 0x2000:][:0x2000])
+        w.w16(self.lab["cam_x"], 128)
+        w.w16(self.lab["cam_y"], 256)
+        return w, z80mini.Z80(w)
+
+    def play(self, waits, ticks=900, hp=(50, 30)):
+        """[(tick, request)], the tick of the robots; waits(t): how many records wait before tick t"""
+        w, z = self.world()
+        g, asked, came = self.lab, [], []
+
+        def far(c):
+            self.assertEqual(c.r["A"], g["FAR29_BANK"])
+            k = c.pair("HL") - g["FAR_AT"]
+            if k == 0:
+                came.append(self.t)
+                w.raw[g["a6_hp"]], w.raw[g["c6_hp"]] = hp
+            c.r["A"] = {0: 0, 3: 2, 6: 40}[k]
+        z.traps[g["fx_far"]] = far
+        for self.t in range(ticks):
+            w.raw[g["W7_N"]] = waits(self.t)
+            z.n, z.sp = 0, 0xF000
+            z.call(g["x_b6_vt"])
+            if w.raw[g["mus_q"]]:
+                asked.append((self.t, w.raw[g["mus_q"]]))
+                w.raw[g["mus_q"]] = 0
+            if came:
+                break
+        return asked, came, w, z
+
+    def judge(self, asked, came, free):
+        self.assertEqual((asked, came), ([(free, 0xFE), (free + 63, 2)], [free + 63]))
+
+    def test_the_tune_plays_on_while_a_record_waits(self):
+        for free in (0, 1, 2, 62, 63, 64, 200, 599):
+            asked, came, _, _ = self.play(lambda t: 3 * (t < free))
+            self.judge(asked, came, free)
+        asked, came, _, _ = self.play(lambda t: 1)                          # one who never comes in: 600 ticks at the most
+        self.judge(asked, came, 600)
+        with self.assertRaises(AssertionError):
+            self.judge([(0, 0xFE), (63, 2)], [63], 40)
+
+    def test_nobody_comes_in_at_the_end(self):
+        """the queue is closed once one hit of weapon 3 (12) can end both, not before"""
+        def closed(hp):
+            _, came, w, z = self.play(lambda t: 0)
+            g = self.lab
+            w.raw[g["a6_hp"]], w.raw[g["c6_hp"]] = hp
+            w.raw[g["W7_N"]], w.raw[g["sp_idx"]], w.raw[g["st_sn"]] = 4, 70, 82
+            z.n, z.sp = 0, 0xF000
+            z.call(g["x_b6_vt"])
+            return w.raw[g["W7_N"]], w.raw[g["sp_idx"]]
+        for hp in ((50, 30), (13, 0), (0, 13), (12, 13), (13, 12)):
+            self.assertEqual(closed(hp), (4, 70), hp)
+        for hp in ((12, 12), (0, 12), (12, 0), (1, 1), (0, 0)):
+            self.assertEqual(closed(hp), (0, 82), hp)
 
 
 # --- played

@@ -40,7 +40,7 @@ gi_d42:
         bit 5,a                 ; (nf2) the 5 key: round 5 (the narcotics factory, map 3), its text first
         ld b,5
         jr z,gi_d43
-        jp gi_d7                ; (oc2) the 7 key, the 8 key: at the bank's end, so that what the closed rounds run of this bank stays at its place
+        jp x_gi_d7                ; (oc2) the 7 key, the 8 key: at the bank's end, so that what the closed rounds run of this bank stays at its place
         ds 3, 0
 gi_d43:
         ld a,LIVES

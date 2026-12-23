@@ -31,7 +31,7 @@ TYPE5, TYPE, BOSS = ROUNDS[5][:3]
 ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47"}   # (one source in two banks)
 FLAGS = {"FAR6": (0, 0, 0), "FAR40": (1, 0, 0), "FAR44": (0, 1, 0), "FAR48": (0, 1, 1), "FAR43": (0, 1, 0), "FAR47": (0, 1, 1)}     # J4B, J5B, J7B (tools/mkrom.py)
 WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
-OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46"}            # the other rounds' type banks and gates, and the drawing of round 7's boss: never at A000h in this round's ticks
+OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46", "FAR50", "FAR51", "FAR52", "FAR53"}      # the other rounds' type banks and gates (oc2: round 8's four banks), and the drawing of round 7's boss: never at A000h in this round's ticks
 OTHER = OTHERS | {"FAR47", "FAR48", "FAR26"}
 STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump": "a ret in round 5 (j5_hook)", "robo_sprites": "never run in this edition", "x_mg_tick": "map 4's magnets",
         "picture": "the picture itself: page 0 is put back before it (t4_to)",
