@@ -117,7 +117,7 @@ class Rom(unittest.TestCase):
 
 class Verdict(unittest.TestCase):
     """pause.py on a log of the run, right and with each fault"""
-    LOG = ["t 9.00000 PAUSE on", "t 10.41481 NIM 1 round 0"] + [f"t {40 + 20 * k}.0 sec map {k} round {r} flow 0" for k, r in enumerate((1, 1, 2, 3, 4, 5, 6, 7))] + ["t 200.0 sec map 0 round 0 flow 0"]
+    LOG = ["t 9.00000 PAUSE on", "t 10.41481 NIM 1 round 0"] + [f"t {40 + 20 * k}.0 sec map {k} round {r} flow 0" for k, r in enumerate((1, 1, 2, 3, 4, 5, 6, 7, 8))] + ["t 220.0 sec map 0 round 0 flow 0"]
 
     def test_right(self):
         self.assertEqual(pause.verdict("\n".join(self.LOG))[0], [])

@@ -708,6 +708,9 @@ b6s4:   ld a,(iy+E5_GS)         ;   tools/v9k/om4/mkr7sfx.py's rows), when anoth
         ret z
         cp 00Ah
         ret z
+        cp 020h                 ; (ck8b) the other robot's stomp has the slot, 8 or 9 ticks old: its loud 0.2 s are over, and it would keep the rest out
+        ld a,01Fh               ;   as long as both live (msx/boss5.asm b5s4's way)
+        call z,sfx
         ld a,c
         jp sfx
         endif
