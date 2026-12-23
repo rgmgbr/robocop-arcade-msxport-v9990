@@ -12833,3 +12833,39 @@ The round's one sound that the ROM did not have, and the sound's checks for eigh
 **For step oc5:** the olive robot's shots are silent under its own stomp, as round 7's boss's were: what to write is in docs/HW_OPL4.md, section 7.
 
 **Inferred (I):** no real machine has played it. The sound takes the way of the other effects: nothing in it is new to a machine.
+
+## OC3 (2026-12-23): round 8's pictures as data for the V9990, the model and the proof
+
+OMNI's own building: its scenery, machines, people, both big robots, the colours and the HUD's lines, for the steps that load and draw them (OC2, OC4, OC5). `make -f Makefile -f tools/v9k/r8pic.mk v9r8` writes build/v9k/r8; the generator and its
+tools: tools/v9k/oc3/, on rounds 4's, 5's and 7's (tools/v9k/jy3, nf3, om3, imported, not touched). The reports are in build/archive/oc3 (iCloud): format.md (what differs from round 7's files; its section 8: what an engine must do otherwise than for
+round 7), pictures.md (losses, proof, lines, rules read off the captures), lines.txt (the sprites a line with the gate off, each object's in the gate's own form), previews/ (ten pairs). No emulator was run and nothing in msx/ or the Makefile was changed;
+the pictures were not yet drawn by the ROM.
+
+**Verified (V):**
+- **V [OC3] the pictures against the arcade:** the model (tools/v9k/oc3/v9pic8.py) draws from the files alone. **61,613 of 61,613 ticks** of 22 of OC1's runs are equal, their 3,072 snapshots among them: nothing missing, out of place or of another
+  object, every pixel in an entry that has its colour on that line, nobody in the robots' bank while it is theirs, the HUD whole. The proof was given twelve faults of different kinds and told each. (n8e and n8i play through other rounds too: not looked at.)
+- **V [OC3] the layers:** layer B holds the scenery whole, 128 rows of 64 names through a ring of 64; layer A in the walk the beams and the spikes as names, 44 patterns. Whoever touches a beam or a spike is behind it but RoboCop, the shots, the cages, the
+  explosions and later grenades: one bit of a sprite says it. In the fight every sprite stands before the robots.
+- **V [OC3] both big robots in layer A at once, without a sprite:** 38 pictures on the grid of names, ED-209's gun in his, 1,118 patterns for both facing right. Facing left and the hit are the same patterns mirrored and turned green (three more blocks of
+  1,120), so each robot turns and flashes by the names in its own box. A stride writes 255 names for $2A and 238 for $2C, of which 177 and 168 at the most change.
+- **V [OC3] layer A's two uses never meet:** the robots are in the window up to camera y 444, the walk's lowest thing from 649 on. The switch is the camera's y, 512; n8f's way back to 6F while both live is in the proof.
+- **V [OC3] in the arcade both big robots wear one palette** (17: six greys, a dark red, eight olive greys): ED-209 is olive grey on this round, not blue-grey. Twelve entries of bank 3 hold both: dE 1.8 (worst pen 4.8), in the flash 4.6. With 7 and 8
+  entries of their own they would be at 3.4 and 3.9.
+- **V [OC3] two sets of scenery colours, one cut at camera y 900,** in the lift between 1F and 2F: entry 12 (1F's glass bricks teal, the upper floors' signs red) and bank 1's 4, 8, 13, 14 (the sniper's, the dome robots'). At the 23 passes in the runs and
+  the 9 changes of bank 3 to the robots no pixel changes; with a wrong scene the check tells 3,243. One set for all floors had a good mean and lost the bricks' teal: the eye found it.
+- **V [OC3] the memory:** the store is full, 1,920 keys in 1,920 places, with two gaps (176-1087 the robots' patterns, 1328-1455 the shutters'); everything is in VRAM at once. In the ROM: the head 35,884 bytes (5 banks), maps8.bin 3,152 (one bank), the
+  streams 35,407. 117 cells are round 8's own, in one page; 241 come from the pages of rounds 4 and 7, 666 from rounds 1 and 2.
+- **V [OC3] the keys' map in page 0 passes the engine's code behind it** (read in msx/v9k/v9r4.asm, v9ram4.inc, v9ram7.inc): KEYMAP + 2,960 = 2B90h, the quick HUD's loops at 2B6Dh, round 7's M7_R3 at 2B41h; the build stops there. Its bytes for the
+  empty places, 20B0h-243Fh and 2530h-25AFh, belong to nobody and can take that code, if a round's start clears the map in two parts.
+- **V [OC3] the lines with the gate off** (61,635 ticks, the HUD counted): over 16 in 14.2 % of the ticks, **on 5F in 61.2 %** (23.6 % without the HUD's bottom group, which shares lines 196 to 203 with everybody's feet on 1F to 6F), 35 at the most; never
+  more than 119 in the picture. A dome robot is two a line, four in the one picture with its flame.
+- **V [OC3] hue and lightness by pen:** no character's pen is turned over 40 degrees or grey but one blue grey of the turrets (2.5 % of them); the spikes' blue lamps are black and grey; in the scenery eight single dots, small red lights, are dark olive.
+- **V [OC3] the build:** the generator twice gives the same 26 files; rounds 5's and 7's data keep their bytes; tests/test_oc3.py, 13 tests, each check shown to fail on a changed copy.
+
+**Inferred (I):**
+- the three made blocks of the robots' patterns take 0.18 to 0.20 s at the set-up (107,520 bytes through a table, 12 to 13 cycles of the R800 a byte: the turbo R handbook's Appendix A), 0.3 to 0.35 s by way of a buffer; not run;
+- the switch of layer A back to the walk at camera y 512, for one who rides below 6F while the robots live: no run does; it rests on the heights;
+- round 7's own patterns for $2A (12 of 16 pictures byte for byte) would save 6 to 8 KB of ROM and cost the shared colours: not done, the ROM has the room (OC0).
+
+**Known differences, for the notes of the test ROM:** the standing lamps' glow is smaller, with a harder and cooler edge; the spikes' lamps are black and grey, not blue; the keypads' green screens are pale; the cages' greys a shade off; 6F's crate is a
+lighter brown, only when he goes back down to it in the fight.

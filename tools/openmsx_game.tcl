@@ -82,9 +82,8 @@ proc rg_fresh_go {machine rom script} {
 }
 
 # keyboard matrix: row 8 = right 7, down 6, up 5, left 4, space 0; row 4 = M bit 2; row 0 = keys
-# 1-7 bits 1-7; 8: row 1, bit 0
+# 1-7 bits 1-7; row 1 = keys 8 and 9 bits 0 and 1
 proc rg_press {keys} {
-    set r1 0
     set r8 0
     set r4 0
     set r0 0
