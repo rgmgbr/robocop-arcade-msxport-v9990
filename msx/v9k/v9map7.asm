@@ -473,6 +473,12 @@ r4_p17: ld a,14                 ; (the interrupts off) the palette's entry 17 fr
         otir
         ret
 r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupts off; the backdrop is entry 0 again)
+        ld hl,1*256+38          ; the police car's light: its second picture (an_phase 1) for the first 38 ticks (an_tick; msx/props.asm an_update),
+        ld (an_tick),hl         ; after an_init's own (msx/gameinit_far.asm), as rounds 4 and 5
+        ld hl,0FFFFh            ; the bridge's lights: none has come (msx/v9k/v9mach7.asm m7_l3)
+        ld (m7_bx),hl
+        ld a,l
+        ld (m7_bx+2),a
         ld a,(sh_8)
         push af
         ld a,(v9_hbank)
