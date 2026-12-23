@@ -28,9 +28,7 @@ import v9pic8 as P8  # noqa: E402
 
 V, BANK = C.V, C.BANK
 W, H, HUD, Picture, asm_words = P4.W, P4.H, P4.HUD, P4.Picture, P4.asm_words
-POWER = (589, 936)              # the camera's y, the first and the last one, at which layer A shows POWER and its bar: no beam and no spike is on the window then
 OWN = 5                         # V9H9's first bank among the seven
-CITY_CX = 320                   # the camera's x from which layer B is the city here (any one from 257 to 323 will do: no pane is on the window)
 
 
 def names9(e):
@@ -175,11 +173,11 @@ class Data(P8.Data):
 
     def power(self, state):
         """Whether layer A shows POWER and its bar (bank 2), so that no sprite does."""
-        return state["place"] == "shaft" and POWER[0] <= state["cam"][1] <= POWER[1]
+        return state["place"] == "shaft" and self.o["N9_PW0"] <= state["cam"][1] <= self.o["N9_PW1"]
 
     def table_front(self, state):
         """Layer A's names on the top row: the front, y 288 on from row 36 on; x 256-511 give way to x 768-1023 in the fight. The talk's box and its letters over it.
-        state["hands"]: that many rows of x 256-511 are written so far (at the camera's x 256, layer B still the shaft's)."""
+        state["hands"]: that many rows of x 256-511 are written so far (layer B still the shaft's ring: at the camera's x 256 to 323)."""
         n = np.zeros((64, 64), np.int64)
         left = self.row[2 if state["place"] == "end" else 0]
         n[36:63, :32], n[36:63, 32:] = left[:27], self.row[1][:27]
@@ -231,7 +229,7 @@ class Data(P8.Data):
             assert cx == o["N9_LOCKCX"]
             return (o["N9_AXFIGHT"], o["N9_AYFIGHT"]), (o["N9_BXFIGHT"], o["N9_BYFIGHT"])
         a = (cx - 256, cy + 36)
-        return a, (256 + ((cx - 256) >> 2) - o["N9_BXSUB"], cy + 36) if place == "end" or state.get("city", cx >= CITY_CX) else a
+        return a, (256 + ((cx - 256) >> 2) - o["N9_BXSUB"], cy + 36) if place == "end" or state.get("city", cx >= o["N9_CITYCX"]) else a
 
     def layers(self, state):
         """The two layers' entries on the picture: A with its bank (0 transparent), B in bank 0 (0 the backdrop's black)."""
