@@ -3,7 +3,7 @@
 
 What round 9's crowd gate (msx/v9k/v9gate9.inc) holds, on which floor and for how long, and a watch over it in the small machine, a look a tick.
     RUN     a run of MAME's (n9n ...): the port plays by its keys (tools/v9k/ot4/r9cmp.py, his place put right at every parting), and MAME's crowd in view at the same tick stands beside the port's
-    COURSE  one of tools/v9k/ot2/r9pilot.py's (clear, quiet, lifts, back, idle)
+    COURSE  one of tools/v9k/ot2/r9pilot.py's (clear, quiet, lifts, back, idle; lifts:5:0 with noise 5 and no OPL4)
     --games N games by chance from the 9 key: a course whose keys are taken over again and again by others for a while, with an OPL4 or without, on slower processors, with and without his energy filled
     --off   everybody at once, as in the arcade; --who: each record that waited
 
@@ -53,8 +53,8 @@ def rows():
         for t, name, n in ((1, "TANK1", 16), (0x1D, "TANK8", 12), (0x1C, "T01", 12)):
             for f in range(1, n + 1):
                 ROWS[t, f] = of(d.o["N9_" + name] + 2 * (f - 1))
-        for f in range(1, 7):
-            ROWS[2, f] = of(d.o["N9_T02"] + 2 * (f - 1))
+        for f in range(1, 5):
+            ROWS[2, f] = of(d.o["N9_T02"] + 6 * (f - 1))                                # (two sides, three colours)
         for k in (0, 1, 2, 3, 4, 7):
             ROWS["s", k] = of(d.o["N9_SOL"] + k)
     return ROWS
@@ -204,13 +204,16 @@ def mame(prefix, run, gate=True):
 
 
 def course(prefix, mode, seed=None, gate=True):
-    """a course of the pilot's; SEED: by chance"""
+    """a course of the pilot's ("lifts:5:0": with that noise, with an OPL4 or without); SEED: by chance"""
+    mode, _, how = mode.partition(":")
     import r9pilot
     from machine import Build, Machine, enter
     r = random.Random(seed)
     b = Build(prefix) if isinstance(prefix, str) else prefix
     fill = seed is None or r.random() < 0.6
     opl, phase, noise, slow = (1, 0, 0, 0) if seed is None else (r.randrange(2), r.randrange(262), r.randrange(1, 1000), r.choice([0, 0, 5, 10, 15]))
+    if how:
+        noise, opl = (int(v) for v in how.split(":"))
     m = Machine(b, opl, phase, noise, slow)
     mix = 0 if seed is None else r.choice([0.004, 0.01, 0.02])
     keys = ("", "L", "R", "U", "D", "LF", "RF", "UF", "F", "F", "P", "RP", "LP", "J", "LJ", "RJ", "DF")
@@ -236,7 +239,7 @@ def course(prefix, mode, seed=None, gate=True):
                 if self.left:
                     k = "".join(c for c in self.other if c in r9pilot.KEYS)
             return k
-    m.run(until=6.0 if seed is None else r.uniform(6.0, 30.0))
+    m.run(until=8.0 if seed is None else r.uniform(6.0, 30.0))
     enter(m, 9)
     c = C(m, mode, fill=fill)
     try:

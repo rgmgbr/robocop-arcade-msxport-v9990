@@ -7,19 +7,21 @@
 ; - G9_BAS: POWER's five and RoboCop's two on the lines of everybody's feet (196 to 211), the HUD's top on 0 to 15, where a floor comes into
 ;   the window or goes out. The cages are cells of layer A.
 ; - the floor's pickups, and its crate as the pickup that comes out of it, while they are there or still to come (g9_so);
-; - two for everybody on the floor, wherever he is: nobody goes to another one but who falls ($02), and he passes the one below. A robot that
-;   is killed is an explosion, which gives way (msx/v9k/v9mach7.asm m7_end);
+; - two for everybody on the floor, wherever he is: nobody goes to another one but who is thrown off ($02), and he counts until he is through
+;   it. A robot that is killed is an explosion, which gives way (msx/v9k/v9mach7.asm m7_end);
 ; - no more than G9_MEN men: with their arms up they are three wide, 33 to 48 lines above their feet, and those lines go through under the
 ;   HUD's seven too.
 ; Only five floors can be that full (g9_fl); on the others everybody comes at the arcade's moment, and so he does here while there is room:
 ; 4F's five thugs behind the door, 5F's robot and 1F's fourth man are the ones who wait.
 ; - A floor that is just out of the window (G9_NR px) is filled at the records' own places: nobody sees it. On the window he comes in at its
 ;   edge (g5_place), a doorway's thug at his door. Farther away he waits.
-; - The thugs of 4F's door let the two who stand there without a door come first, as the arcade shows them; then they come one by one, and the
-;   time they have waited counts for their delay (g9_dl).
+; - A doorway stays shut until its floor has left the HUD's lines: so 4F's five thugs let the two who stand there without a door come first,
+;   as the arcade shows them, and leave room for who is thrown off 3F and goes up through 4F's line. Then they come one by one, and the time
+;   they have waited counts for their delay (g9_dl).
 ; - r9_ps: a man lies four wide, and no room is kept for that (most are thrown off here, two wide: msx/cold_far.asm o1_dies; four to seven
 ;   lie down in a round). Whoever falls has the room of the body that has lain there longest, which goes; if there is none he stays bent, or
-;   as he was hit, until there is room.
+;   as he was hit, until there is room. Who is thrown off goes where a line has no room for
+;   him.
 G9_BAS: equ 7
 G9_NR:  equ 60
 G9_CB:  equ g_mc                ; word: whom g9_each calls
@@ -28,6 +30,8 @@ G9_OL:  equ g_wt+4              ; word: the body that has lain longest,
 G9_OT:  equ g_top               ; what is left of its ticks
 G9_SUM: equ g_d                 ; the sprites on the line
 G9_WHO: equ g_mx+1              ; the men on the floor
+G9_TOP: equ g_bot               ; from how far above a floor he counts who is thrown off
+G9_FAL: equ 38                  ; (31 px: his picture touches its line; 7 px a tick)
 G9_MEN: equ 3                   ; at most
 
 g9_ask: ld l,(ix+8)             ; his floor
@@ -43,27 +47,30 @@ g9_ask: ld l,(ix+8)             ; his floor
         or a
         jr nz,g9a1
         ld a,l
+        cp G9_NR+47
+        jr nc,g9on
+        ld a,(ix+13)            ; over the window or under the HUD's lines a doorway stays shut (his floor is not held)
+        inc a
+        jr z,g9dw
+        ld a,l
         cp G9_NR-13             ; (a man's sprites end 13 lines below his feet)
-        jr c,g9un
-        jr g9on
+        jr nc,g9on
+g9un:   call g9_ck              ; unseen: at his own place
+        jp g5yes-RS5_43
+g9dw:   call g5_wt-RS5_43
+        ld a,(hl)
+        or a
+        ret nz
+        inc (hl)
+        ret                     ; (NC)
 g9a1:   dec a
         jp nz,g5ref-RS5_43
         ld a,l
         cp 212+64+G9_NR-256     ; (and begin 63 above)
         jr c,g9on
         cp 212+64+45+G9_NR-256
-        jp nc,g5ref-RS5_43
-g9un:   call g5_wt-RS5_43       ; unseen: at his own place
-        ld a,(hl)
-        or a
-        jr nz,g9u1
-        ld a,(ix+13)            ; a doorway's lets the others of the floor come first (his floor is not held)
-        inc a
-        jr nz,g9u1
-        inc (hl)
-        ret                     ; (NC)
-g9u1:   call g9_ck
-        jp g5yes-RS5_43
+        jr c,g9un
+        jp g5ref-RS5_43
 g9on:   ld hl,J8_NW             ; on the window: (one more who waits, unless he comes)
         inc (hl)
         call g9_ck
@@ -102,6 +109,8 @@ g9_cnt: ld a,G9_BAS+2           ; CY: no room for one more on the floor (G8_FY, 
         xor a
         ld (G9_WHO),a
         ld c,a
+        ld a,216                ; (who is thrown off the floor above is 32 to 86 px over it at first)
+        ld (G9_TOP),a
         call g9_sol
         ld hl,g9_in
         call g9_each
@@ -121,8 +130,6 @@ g9_in:  call g9_on              ; (g9_each) one more who is on that floor
         ret nc
         ld hl,G9_SUM
         ld a,(iy+en_type-en_on)
-        cp 002h
-        jr z,g9i2
         cp 01Ch
         jr nz,g9i1
         ld a,(iy+en_dead-en_on)
@@ -156,24 +163,29 @@ g9f3:   ld a,c
         or a
         ret
 
-g9_on:  ld l,(iy+en_y-en_on)    ; IY -> a slot: CY on the floor G8_FY; who falls, on his way through its lines (BC, DE, HL spent)
+g9_on:  ld l,(iy+en_y-en_on)    ; IY -> a slot: CY on the floor G8_FY (BC, DE, HL spent)
         ld h,(iy+en_y-en_on+1)
         ld de,(G8_FY)
         or a
         sbc hl,de
-        ld de,56
-        ld c,112
         ld a,(iy+en_type-en_on)
         cp 002h
-        jr nz,g9o1
-        ld de,144
-        ld c,144+29
-g9o1:   add hl,de
-        ld a,h
+        jr z,g9o1
+        ld de,-56
         or a
-        ret nz
-        ld a,l
-        cp c
+        sbc hl,de
+        ld de,112
+        sbc hl,de
+        ret
+g9o1:   ld a,(G9_TOP)           ; who is thrown off, from G9_TOP px over the floor until his picture, 64 lines high, is through
+        ld e,a
+        ld d,0
+        add hl,de
+        ex de,hl
+        ld bc,64
+        add hl,bc
+        ex de,hl
+        sbc hl,de
         ret
 
 g9_sol: ld hl,g9_so             ; G9_SUM + the floor's solids: C = 0 all that are there or still to come, 1 those in view as they stand
@@ -271,6 +283,8 @@ g9_die: ld a,(iy+en_dead-en_on)
         ld e,9                  ; his pose now by his script (msx/enemies.asm death_01, msx/thrower.asm death_1d)
         cp 001h
         jr z,g9d1
+        cp 002h
+        jr z,g9fal
         cp 01Dh
         ret nz
         dec e
@@ -306,12 +320,52 @@ g9d4:   call g9_lin
         jr nc,g9d4
         ret
 
+g9fal:  ld hl,g9_fl             ; who is thrown off goes up through the line of the floor above and down through that of the one below: no room there
+        ld b,5                  ; now, and he is gone
+g9f4:   push bc
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ld l,(iy+en_y-en_on)
+        ld h,(iy+en_y-en_on+1)
+        or a
+        sbc hl,de
+        ld bc,G9_FAL
+        add hl,bc
+        ld a,h
+        or a
+        jr nz,g9f5
+        ld a,l
+        cp G9_FAL+64
+        jr nc,g9f5
+        ex de,hl
+        call g9_li2
+        jr nc,g9f5
+        ld (iy+0),0
+g9f5:   pop hl
+        pop bc
+        djnz g9f4
+        ret
+
 g9_lin: ld l,(iy+en_y-en_on)    ; IY -> him (kept): CY his floor's line has more than 16 as everybody stands now
         ld h,(iy+en_y-en_on+1)
-        push iy
+g9_li2: push iy
         call g9_flr
+        ld a,G9_FAL
+        ld (G9_TOP),a
+        ld de,(cam_y)           ; what is on the line beside them: between the HUD's lines and POWER's no more than RoboCop's five
+        or a
+        sbc hl,de
+        ld de,-(36+47)
+        add hl,de
+        ld de,-(196-47)
+        add hl,de
         ld a,G9_BAS
-        ld (G9_SUM),a
+        jr c,g9i3
+        ld a,5
+g9i3:   ld (G9_SUM),a
         ld c,1
         call g9_sol
         ld hl,g9_now
