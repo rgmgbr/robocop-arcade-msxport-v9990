@@ -424,10 +424,14 @@ e5_flt: ld a,(hl)               ; HL -> a flash: a tick less, or as it stands wh
         jr z,e5l2
         or 80h
         jr e5l2
-e5l1:   inc (hl)
-        dec (hl)
+e5l1:   ld a,(hl)
+        or a
+        jr z,e5l2
+        res 2,l                 ; (a new life takes the shots away as they stand: no shell there, no spark)
+        res 3,l
+        ld a,(hl)
+        or a
         jr nz,e5l3
-        xor a
 e5l2:   pop hl
         push hl
         dec hl

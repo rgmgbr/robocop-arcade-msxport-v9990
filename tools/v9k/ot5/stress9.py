@@ -4,7 +4,8 @@ no recording goes, each picture of it held dot by dot by tools/v9k/ot2b/r9pix.py
 
 One game is played by tools/v9k/ot2/r9pilot.py's way `clear` from the round's start to its end; at every N-th tick from ten ticks before the boss point on it is copied as it stands,
 and each copy goes its own way (KIND):
-- die: he dies there: by the clock on odd copies, by the next blow on even ones (after 60 ticks without one by the clock), the window closes and opens, and 90 ticks of his new life;
+- die: he dies there: by the clock on odd copies, by the next blow on even ones (after 200 ticks without one by the clock), standing, crouched, walking or in a jump, the window closes and opens, and 90 ticks
+  of his new life;
 - live: the same, and then the fight and the rescue to the round's end;
 - f5: the cheat build's key, to the round's end;
 - chance: GAMES copies of the boss point's tick: 600 ticks by chance (the seed is the game's number: through ED-209, jumps, crouches, every aim, blows; its energy is kept up), then the fight, the
@@ -60,6 +61,7 @@ class Copy(r9pix.Check):
 class Way(Course9):
     def __init__(self, m, mode, fill=True, seed=0, clock=False, **k):
         self.seed, self.clock, self.r, self.keys, self.until, self.did = seed, clock, random.Random(seed), "", 0, collections.Counter()
+        self.air = ("", "LJ", "J", "RJ", "D", "R", "L")[seed // 2 % 7]       # (what he does until he dies)
         super().__init__(m, mode, True)
 
     def way(self, mode):
@@ -91,18 +93,19 @@ class Way(Course9):
         if self.kid and self.kid.end:                                       # (the clock stands from the kidnapper's end on, and nobody is left who could: he lives)
             self.when = (self.n, "nobody can kill him", f"end {self.kid.end}")
             return None
-        if self.clock or s["wait"] > 60:
+        if self.clock or s["wait"] > 200:
             self.fill, self.clock = False, True
             m.poke("t_min", 0)
             m.poke("t_sec", 1)
             m.poke("t_sub", 1)
         else:
             self.fill = False
-            m.poke("r_energy", 1)
-        if s["wait"] > 400:
+            if m.peek("r_energy"):                                          # (at 0 he is dead already: he stays it)
+                m.poke("r_energy", 1)
+        if s["wait"] > 600:
             self.bad = True
             return None
-        return ""
+        return self.air if self.n % 24 < 6 else self.air.replace("J", "")
 
     def by_chance(self):
         r = self.r
