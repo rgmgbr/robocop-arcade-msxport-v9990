@@ -753,3 +753,8 @@ were never changed.
 - **M7 is in banks 10 and 11 now**, FAR54, FAR55, FAR56 and FAR58 in 23, 24, 178 and 179: the numbers move with the list, and the code that names them follows. But for those numbers no bank that rounds 1 to 8 run is changed.
 - **Free banks:** 13 to 15 (three; four before). 252 of 256 hold data. Places for streams: 70,402 bytes, as before.
 - **FAR16** (bank 42; the phrases' loader): 8 bytes left below B800h. **FAR58** (the rules of round 9's end): its code ends at AFACh, 2,131 bytes left below B800h, 4,179 to C000h.
+
+## Measured: V9990 edition, ot4, round 9's crowd and its gate (2026-12-24)
+
+- **No new bank.** FAR51 (the gate, the hooks and the crowd's page of rounds 8 and 9) has 5,102 bytes of code now, 18 left before its room for streams, which begins at 1400h (`V9R9ROOMS`; 1000h before). A longer gate takes the next 1 KB of that room.
+- FAR52 (the types), FAR23, FAR27 and FAR28 let map 7 in by a changed comparison each. Nothing of C000h to FFFFh is taken.

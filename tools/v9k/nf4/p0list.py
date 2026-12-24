@@ -53,7 +53,7 @@ WHY = [                                                          # (the bank, th
     ("TYPE", r"tyq_m2|x_sd_tk2|x7_one|t5a1|t5_runs", "kept: the crowd's second run of slots"),
     ("GATE", r"s5_one|g5u1|g5b1|j5x5", "kept: the crowd's second run of slots"),
     ("FAR53", r"m8_bck", "kept: the crowd's second run of slots, in the tick that makes round 8's two big robots (x_b6_vt): the rules' page is there (tests/test_oc7.py)"),
-    ("GATE", r"s5\w+|g[58]\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
+    ("GATE", r"s5\w+|g[589]\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it; round 9's (g9, ot4) the crowd's second run of slots too"),
     ("FAR19", r"sdl_st", "kept: maps 1 and 2's count of pictures for a new life's blink, that nothing of round 5 reads"),
     ("", r"picture", "the picture: t4_to has put its page back"),
     ("GATE", r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),

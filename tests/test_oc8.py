@@ -119,14 +119,15 @@ class Page(unittest.TestCase):
                 i += 1
         self.assertTrue(self.moved(bytes(wrong))[0])
 
-    WAYS = (("solids.asm", 0), ("far6.asm", 0), ("far27.asm", 27), ("far52.asm", 52), ("v9k/v9gate5.asm", 51), ("v9k/v9gate8.inc", 51))
+    WAYS = (("solids.asm", 0), ("far6.asm", 0), ("far27.asm", 27), ("far52.asm", 52), ("v9k/v9gate5.asm", 51), ("v9k/v9gate8.inc", 51), ("v9k/v9gate9.inc", 51))
 
     def ways_in(self, change=lambda t: t):
-        """every "label-RS8_.." of the sources, and FAR51's own of this round's gate: those that miss their piece"""
+        """every "label-RS8_.." of the sources, and FAR51's own of this round's gate and round 9's (ot4: all that v9gate9.inc calls): those that miss their piece"""
         bad, seen = [], 0
         for f, own in self.WAYS:
+            here = r"\w+" if f.endswith("v9gate9.inc") else r"(?:g8|r9)_\w+"
             for ln in change((ROOT / "msx" / f).read_text()).splitlines():
-                for m in re.finditer(r"\b(?:X(\d+)_)?(\w+)-(RS8_\w+)\b|\b()(g8_\w+)-(RS5_43)\b", ln.split(";")[0]):
+                for m in re.finditer(rf"\b(?:X(\d+)_)?(\w+)-(RS8_\w+)\b|\b()({here})-(RS5_43)\b", ln.split(";")[0]):
                     nn, name, rs = (m[1], m[2], m[3]) if m[3] else (None, m[5], m[6])
                     n, seen = int(nn or own), seen + 1
                     if not any((k, sh) == (n, self.eq[rs]) and a <= self.lab[n][name] < b for k, sh, a, b in self.pcs):
@@ -136,8 +137,9 @@ class Page(unittest.TestCase):
     def test_every_way_in_ends_in_its_piece(self):
         bad, seen = self.ways_in()
         self.assertEqual(bad, [])
-        self.assertGreaterEqual(seen, 11)
-        for old, new in (("X28_x_ff_tick-RS8_28", "X28_x_ff_tick-RS8_28B"), ("X29_lt_go-RS8_29", "X29_lt_go-RS8_29D"), ("x_w3b6-RS8_52", "x_w3b6-RS8_28D")):
+        self.assertGreaterEqual(seen, 26)
+        for old, new in (("X28_x_ff_tick-RS8_28", "X28_x_ff_tick-RS8_28B"), ("X29_lt_go-RS8_29", "X29_lt_go-RS8_29D"), ("x_w3b6-RS8_52", "x_w3b6-RS8_28D"),
+                         ("r9_pj-RS5_43", "r9_ps-RS5_43"), ("g5beh-RS5_43", "g9_ck-RS5_43")):
             self.assertTrue(self.ways_in(lambda t: t.replace(old, new))[0], old)
 
 

@@ -13440,3 +13440,58 @@ The second half of step ot2 (docs/V9990_ROUND9_PLAN.md, section 3): OT3's pictur
 **Rooms:** docs/ROM_BUDGET.md, "ot2b": no bank is free any more. The sprites' store has 44 places of 1,920 left, V9H9 154 bytes, FAR54 458.
 
 **In shared files:** msx/v9k/v9pic8.asm and v9mach8.asm's list of what gives way serve rounds 8 and 9 (`m8_flh`); round 8's other bytes stand as they were. msx/v9k/v9rset.asm mpr0 (FAR30, once a set's load, every round's) asks for map 7's head by a call behind the bank's old end: four bytes, and the byte record of rounds 1 and 2 (tests/data/jy5_r12code.json) made again for them. FAR9 and FAR37 have another bank's number each. No other byte that rounds 1 to 8 run has changed; everything else is under `V9R9`. tools/v9k/ot3/ot3_sprites.py has the pictures above; build/v9k/r9 is made anew by it.
+
+## OT4 (2026-12-24): round 9's crowd by the arcade's rules, everybody in, and the gate that keeps a line at sixteen sprites; no test ROM
+
+Step ot4 of docs/V9990_ROUND9_PLAN.md: the rules of everybody who comes in between 1F and the top row (ED-209, the kidnapper and the president are OT5's), and round 9's gate by the user's rule: "When the crowd would pass 16 sprites on a line, the next enemy waits out of the window until there is room (one dies or moves away). Every character is shown, in its own colours, without flicker; in those moments the crowd is a little smaller than the arcade's."
+
+**What it is now:**
+- **The rules.** FAR51 (the gate, the hooks, the crowd's page) and FAR52 (the types) serve maps 6 and 7 as one copy and ask `st_map` at run time; the tests "map 6" of FAR23, FAR27 and FAR28 let map 7 in. Map 7 has its own lists there: solids, walls, the lifts' columns, the ground's blocks, the turrets' border. Nobody of the arcade's list is left out. A fixed fighter's trigger height is the least of all records up to its own (tools/mkrom.py, map 7 alone), because the arcade walks one list for everybody.
+- **Round 9's gate** (msx/v9k/v9gate9.inc, behind the page's piece in FAR51; g8_ask goes there on map 7). As in round 8 one floor is counted, his who asks, as it stands when RoboCop is on it:
+  - 7 for POWER's five and RoboCop's two on the feet's lines 196 to 211 (the lifts' cages are cells of layer A), the floor's pickups and crate by their own widths while they are there or still to come, and 2 for each of the crowd on that floor, wherever he is, him who asks too: over 16 he waits;
+  - three men of the crowd on a floor at the most: with their arms up they are three wide, and those lines go through under the HUD's when a lift moves;
+  - only 1F, 3F, 4F, 5F and 6F can be that full. On the others everybody comes at the arcade's tick.
+- **Nobody appears inside the window.** A floor just out of it is filled at the records' own places, unseen; on the window he comes in at its edge, or at his door. 4F's door stays shut until its floor has left the HUD's lines; then its five come one by one, and the ticks they have waited come off their delay.
+- **A man who falls** lies three and then four wide, and no room is kept for that. He gets the room of the body that has lain there longest, which goes; if there is none he stays bent until there is room. Who is thrown off counts on every floor he falls through, from 216 px above it to 63 below, and goes where one of those lines has no room for him.
+- **The tools:** tools/v9k/ot4/r9cmp.py (the rules beside ot1's recordings, tick by tick; `--sum`, `--sounds`), r9pj.py (every shell, bomb, flame and grenade as a flight), r9fix.py (the fixed ones), r9wait.py (who waits, where, how long; a line over 16, somebody who comes in inside the window, a record lost or made twice, somebody after the round's end are faults; recordings, courses, `lives` with a life lost on every floor, games by chance), r9hooks.py (every correction of rounds 4 to 8 open and run on map 7).
+
+**Verified (V), in the small machine where nothing else is said; the gate's figures on the ROM of `98874526`:**
+- **V [OT4] the rules, the gate open, by MAME's keys:** he and the camera the same in every tick of 13 runs to the boss point; of the ticks of everybody else 98.3 to 100 % the same, by run; the hits on him in the same tick, 89 of 89 (n9n), 302 of 302 (n9t), 269 of 269 (n9u). Turrets' pictures the same in 230,000 of their ticks, beams' in 55,000, the spike's but for its first tick, which is not drawn. Shells, shots, bombs, flames and grenades: 253 of 253 begin and end alike in n9n, 590 of 590 in n9u.
+- **V [OT4] the sounds of the climb, the gate open,** five recordings: 2,389 commands of the arcade's, 2,119 in the same tick, 175 one or two ticks beside it, 14 that only the port has. Of the 95 that it does not send 82 are $14, the bombs of dome robots out of the window (the user's decision of 2026-11-28); ten are the two tunes, which go another way here.
+- **V [OT4] no character, no pickup and no crate past a line's sixteenth sprite:** r9pix.py over 30 runs, 78,447 pictures, 170,169 frames: eight recordings, ten deaths, twelve courses with noise in the memories, with an OPL4 and without. Every dot is the model's but in three pictures of the game's over (the clock's digits, which that checker is known not to follow). What stands past the sixteenth are bombs and their bursts, robots' fires, explosions, shells, sparks, shots, a grenade, a gun's flash and a punch's star, which give way by design. With the gate open 14 (n9n), 4 (n9q) and 54 pictures (n9l) lost lines of the crowd.
+- **V [OT4] nobody is lost, nobody comes in inside the window, nobody comes after the end:** 40 games by chance from the 9 key (23 without an OPL4, 17 with; processors up to 15 % slower), 169,122 ticks: 267 waited, 202 of them came, no fault. The others are records whose floor never had room again before he left it: 5F's robot, and in some games one of 4F's five.
+- **V [OT4] a life lost on each of the ten parts of the climb,** the three stops of the long lift too, with an OPL4 and without: the same tick by tick, nobody lost, no line over 16.
+- **V [OT4] openMSX 22,** FS-A1GT with a MoonSound, one course from 1F to the end with four deaths, 3,718 ticks: his place, state and camera the small machine's for 3,332 ticks, then the kidnapper's own pause parts them. 105 of 109 pictures and 120 of 120 of the windows' are right; the four others lie behind that parting and have one of RoboCop's shots at another moment. (One picture is of a tick that the small machine draws only when it runs 10 % faster: then it is the same in every dot.)
+- **V [OT4] the closed rounds:** round 8's recordings n8n, n8l, n8p, n8q, n8u, n8r, n8t, n8b, n8f, n8ka beside test ROM 67: every record, shot and sound the same in every tick. Rounds 1, 2, 4, 5, 7 and 8, 36 games of up to 1,200 ticks beside the base (`7e890419`): the rules' memory the same in every tick, +0.0 us, but for one address of a routine that moved (round 8). Beside test ROM 67 rounds 1, 2, 4, 5 and 7 differ in two bytes of the OPL4 player's channel 0 (F254h, F257h), which the base has too (its streams' banks moved).
+- **V [OT4] round 8's guard games 0 and 3,** open since the join (CE06h, CE07h, CFD0h, CFD1h unlike test ROM 67's): the first build that has it is `a04ae3a6`. There `fa_tick` (msx/flames.inc) returns at once on map 6 too, where it walked the shots' table for thugs' flames, which round 8 does not have (every shot of its ten recordings is the same). A tick is some microseconds shorter, and in four to seven of up to 1,200 the screen's interrupt falls on the other side of a tick's end: V9_NEST, the address in its jump (ISR_RAM), the screens' counters and the music's and the sampled sound's clocks. All else that differs are banks and addresses that moved and what the title leaves in TXT_BUF. None is a rule's: a player of round 8 sees and hears what test ROM 67 has.
+- **V [OT4] tests/test_ot4.py,** 14 tests: the sum by hand for every floor and state of its solids, the range to the dot, the fall with three bodies, the climb with the gate broken in several ways, each of them told.
+
+**How much smaller the crowd is** (V; the eight recordings to the boss point, 25,494 ticks, MAME's keys; people in the window, the arcade's 2.99):
+
+| He is on | Somebody waits, % of the ticks | How many then | In the window here | Arcade | |
+|---|---|---|---|---|---|
+| 1F | 52 | 1 | 1.02 | 1.03 | 99 % |
+| 2F | 5 | 5 | 3.01 | 3.05 | 99 % |
+| 3F | 100 | 4.2 | 3.92 | 6.65 | 59 % |
+| 4F | 100 | 2.8 | 2.37 | 3.25 | 73 % |
+| 5F | 100 | 1 | 2.40 | 2.91 | 82 % |
+| the long lift's stops | 1 | 1 | 4.21 | 4.21 | 100 % |
+| 6F, 7F, the top row | 0 | 0 | the same | the same | 100 % |
+| all | 32 | 2.3 | 2.64 | 2.99 | 88 % |
+
+- 3F's own people are all there; from there one sees 4F, where the arcade's seven walk, and three of them do here. When he comes up to 4F the five behind the door come one by one as the others fall: the first after 1.4 to 7 s, the others after 8 to 24 s (about 11 in the middle), and every one came in all eight runs.
+- 1F's fourth man comes 2.6 to 5.6 s later than the arcade's. 5F's dome robot waits until one of the others there is dead: it came in four of the eight runs, after 15 to 62 s; in the other four he left the floor before there was room.
+
+**Found and mended on the way:**
+- The lifts took him one px too soon in x and y (n9u, tick 3248: he falls past a raised cage in the arcade); the spike ran one tick ahead; 4F's turrets and beams came four ticks too soon; a thug's flame lived 8 of its 15 ticks, its age counted twice.
+- The robots' bombs asked for one of the shots' twenty places; the arcade's of rounds 8 and 9 do not. Round 9 has the arcade's way. **Round 8 keeps the old one** (closed: noted, not mended).
+- A gate that kept room for a lying body let in 2.50 people of the arcade's 3.00 (2.66 when it kept it only at his height, 2.68 without): only four to seven men lie down in a round, most are thrown off. So none is kept.
+- A man thrown off 3F rises through 4F's line with a picture 63 lines tall and took the place of a pickup there for one picture: he is counted now.
+
+**Inferred (I):** no real machine has run it. The gate writes to no chip; its ticks are the crowd's spawner's.
+
+**Known differences, for the notes of the test ROM:** on 3F, 4F and 5F fewer enemies stand at once than in the arcade (at the most five wait), and they come when there is room. 4F's door opens only when its floor has come down from under the HUD. Now and then somebody who has been hit stays bent for a moment, or a body goes a little early. The arcade's table of thirty objects loses a record that finds it full: 7F's left turret in most runs, 5F's at times, once 5F's robot; here they all come. A grenade can come a tick early or late. After a new life he cannot be hit for about a second longer than in the arcade, as in every round.
+
+**Rooms:** FAR51's room for streams begins at 1400h now (`V9R9ROOMS`): the bank's code has 5,102 bytes and 18 left. Nothing of C000h to FFFFh is taken: the gate's scratch are places that the crowd's gate of rounds 5 to 8 uses only while it runs.
+
+**In shared files:** msx/flames.inc, msx/far23, far27, far28 (a map's test each), msx/lift_far.asm (the lifts' reach, map 7), msx/v9k/v9gate5.asm (one call behind the spawner, map 7's hook in its page), msx/v9k/v9gate8.inc (one jump), tools/mkrom.py (the trigger heights of map 7).
