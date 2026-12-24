@@ -101,7 +101,11 @@ b9o3:   add hl,de
         rr l
         srl h
         rr l
-        ld a,(e5_fl)            ; (green in a hit's tick and in the next one: bank 3's colours alone)
+        ld a,(V9_HOLD)          ; (green in a hit's tick and in the next one: bank 3's colours alone. Never in the picture that a window opens on: it stands there for
+        or a                    ;   half a second, and while a window moves he has his own colours: msx/v9k/v9pic9.asm m9_ow)
+        ld a,(e5_fl)
+        jr z,b9o4
+        xor a
 b9o4:   ld (m9_hit),a
         ld a,(b9_k)             ; --- as the layer has him?
         cp c

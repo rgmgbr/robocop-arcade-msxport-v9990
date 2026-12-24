@@ -52,7 +52,7 @@ class Check(r9pix.Check):
             return None
         die, frame = p.b(f["e5_die"]), p.b(f["e5_f"])
         fell = p.b(f["e5_lf"]) if die else frame
-        return [1, p.w(f["e5_x"]), p.w(f["e5_y"]), p.b(f["e5_face"]) & 1, 1 if die else frame, p.b(f["e5_gf"]) - 1, self.d.bob[fell], int(p.b(f["e5_fl"]) != 0)]
+        return [1, p.w(f["e5_x"]), p.w(f["e5_y"]), p.b(f["e5_face"]) & 1, 1 if die else frame, p.b(f["e5_gf"]) - 1, self.d.bob[fell], int(p.b(f["e5_fl"]) != 0 and not p.b(self.L["V9_HOLD"]) and not self.own)]
 
     def big(self, p):
         r = self.robot(p)
@@ -183,6 +183,8 @@ class Check(r9pix.Check):
     def layers(self, p, cam, st):
         """as r9pix.py's, but for layer A's y while the box stands"""
         self.box, self.words = self.talk(p)
+        if self.own:                                            # (the picture's registers are held with its first frames)
+            return None
         if not self.box:
             return super().layers(p, cam, st)
         (ax, ay), (bx, by) = self.d.scrolls(st)
@@ -193,6 +195,10 @@ class Check(r9pix.Check):
     # --- against MAME's own tick
     def look(self, p, frames):
         self.now = p.b(self.L["cr_tk"]) + 1
+        self.own = False
+        if p.b(self.L["r_state"]) == 6 and (r := self.robot(p)) and r[7] and (n := next((i for i, f in enumerate(frames) if (f != frames[0]).any()), None)):
+            super().look(p, frames[:n])                         # (he dies in the tick of a hit: ED-209 is green until the window moves, and has his own colours in it)
+            self.own, frames = True, frames[n:]
         super().look(p, frames)
 
     def play(self, run, a=1, b=None, step=1, gate=False, noise=0, opl=0, die=False, bad=None, arcade=False, tr=None):
@@ -253,6 +259,8 @@ class Check(r9pix.Check):
             self.rob["texts the same"] += q == mine
             if q != mine:
                 self.robx.setdefault("texts", []).append((t, len(q), len(mine), sorted(set(q) ^ set(mine))[:6]))
+
+    own = False
 
     def begin(self, *a):
         super().begin(*a)
