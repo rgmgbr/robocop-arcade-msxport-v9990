@@ -131,6 +131,13 @@ class Check(r8pix.Check):
         self.lock = None if ask < 2 else p.tick if self.lock is None else self.lock
         p.lock = self.lock
 
+    def look(self, p, frames):
+        if p.b(self.L["flow"]) == self.L["FL_CLEAR"]:           # (the round's last picture: what the same memory shows after it is the ending's fade, whose every frame tools/v9k/ote/oterun.py --from9 judges)
+            n = next((i for i, f in enumerate(frames) if (f != frames[0]).any()), len(frames))
+            self.seen["frames of the ending's fade"] += len(frames) - n
+            frames = frames[:n]
+        super().look(p, frames)
+
     # --- the list
     def cages(self):
         """the lifts whose cages are sprites: in the shaft none (layer A's), on the top row the seventh"""
