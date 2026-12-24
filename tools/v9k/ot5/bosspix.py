@@ -30,7 +30,7 @@ class Boss:
         for _, _, _, codes, _ in msxtalk.script7(prog):
             seen += [c for k, c in enumerate(codes) if c not in seen and c not in codes[:k]]
         self.glyph7 = seen                                      # (the arcade's code of each glyph of the script)
-        self.made, self.rob, self.robx = {}, collections.Counter(), {}
+        self.made, self.rob, self.robx, self.most = {}, collections.Counter(), {}, collections.Counter()
 
     # --- ED-209
     def robot(self, p):
@@ -180,8 +180,18 @@ class Boss:
         self.same(p, cam, {"layer A's bank": 0, "layer A's y": ay - 256, "layer B's y": by & 511, "layer A's x": ax & 511, "layer B's x": bx & 511,
                            "bank 3": bytes(int(v) for v in self.d.w("n9_b3" + self.d.owner3(st)))}, 0)
 
+    def queue(self, p):
+        """the names' queue of a picture: how many bytes of it were written, the end's mark with them; more than it has room for lie on other things"""
+        S = self.S
+        n, room = int.from_bytes(p.e(S["m8_qp"], 2), "little") - S["M8_NQ"] + 1, S["M8_NQE"] - S["M8_NQ"]
+        k = "with ED-209" if p.b(self.L["ED_PH"]) and p.e(self.R["b9_k"])[0] else "without him"
+        self.most[k] = max(self.most[k], n)
+        if not 1 <= n <= room:
+            self.bad("the names' queue", p, f"{n} bytes, room for {room}")
+
     # --- against MAME's own tick
     def look(self, p, frames):
+        self.queue(p)
         self.now = p.b(self.L["cr_tk"]) + 1
         self.own = False
         if p.b(self.L["r_state"]) == 6 and (r := self.robot(p)) and r[7] and (n := next((i for i, f in enumerate(frames) if (f != frames[0]).any()), None)):
