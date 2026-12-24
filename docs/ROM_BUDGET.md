@@ -730,3 +730,17 @@ were never changed.
 - **Seven streams** of the picture (`V9ENP`, each whole in one bank, in places that were empty): 48,628 bytes packed to 7,815.
 - **Left for later streams:** 70,402 bytes of places. FAR2 has 13 bytes more at its end (the 0 key of the test builds), FAR9 none.
 - The MSX2 edition's ending (FAR13, its picture END) stays out (`V9FAROUT`).
+
+## Measured: V9990 edition, ot2b, round 9's drawing (2026-12-24)
+
+- **One bank of code:** FAR57 (msx/v9k/v9pic9.asm: the layers, the ring, the grid, the lifts' cages, the top row's names, bank 3's colours, the windows' pens), 2,805 bytes. FAR55 holds
+  the rest that round 9 draws, 3,525 bytes: round 8's drawing (v9mach8.asm, v9pic8.asm) assembled once more, without what FAR57 does instead. FAR54 (the crowd, the HUD, the loader) has
+  7,734 bytes, 458 left.
+- **Two banks of data:** V9H9, 16,384 bytes. Free banks: 15, 223 to 227.
+- **Ten streams,** 21,944 bytes: the set-up unpacks each once. They stand behind other blobs (`V9R9TAILS`: the first of the scenery's behind V8RB1, bank 118) and in the rooms of
+  `V9R9ROOMS`. The room behind round 8's drawing bank begins at 1B40h now (FAR53 grew by 131 bytes: the gun's flash); 46,244 bytes of rooms are left for later streams.
+- **Two rooms were none:** BANK+61:1800*2 and BANK+190:1800 (the last 2 KB of the OPL4 streams' pages). tools/mkrom.py gives those pages their banks only while each is empty to its end.
+- **Page 0 in a picture (segment 9) on round 9:** the queue of names `M8_NQ` begins at 222Bh (533 bytes, round 8's 540), the seven bytes before it are the cages' places (`m9_cs`); the
+  drawing's variables are the 80 bytes from `M8_W` (2560h) on, all taken.
+- **What a blank carries:** 28 lines for names, less an eighth of the last picture's sprites: a place of the ring 9, a cage that moved 6 (12 when its old box is wiped too), a beam 4, the
+  spike 3.
