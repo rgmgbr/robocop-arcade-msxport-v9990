@@ -134,7 +134,7 @@ T8_M4_GMAP1 T8_M4_GMAP2 T8_M4_GMAP3 T8_M7_GMAP1L T8_grid T8_hudq T8_ld_zt T8_low
 anim bike_tab bikeh_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells bpp0_tab cagepic camlocks clamppic crane_tab crates ed209_tab
 ending_tab far10x far12x far14x far17x far18x far23x far24x far27x far28x far29x far2x far30x far31x far33x far34x far37x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
 music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab sfx_tabv slabpic solids
-stages stages2 strips tag talk talk7 tkpics v9bonus v9bonus_z v9cls v9k v9k_scenes v9mt v9mtd v9mts v9zx van_tab w2_pv w2_tab w3_pv
+stages stages2 strips tag talk talk7 tkpics v9bonus v9bonus_z v9cls v9end v9endq v9k v9k_scenes v9mt v9mtd v9mts v9zx van_tab w2_pv w2_tab w3_pv
 w3_tab
 """.split())
 GENERATED = frozenset(f"{n}.inc" for n in GENERATED)

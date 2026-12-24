@@ -47,6 +47,7 @@ FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',
        'sih7': 'R',        # (om2) and its map 5 part
        'x_game_init': 'R', # (oc2) a game's start: the renderer's as before, now that the jump to x_gi_d7 cuts its first part from the rest
        'x_gi_d7': 'R',     # (oc2) its test keys 7 and 8, in msx/far2.asm's end
+       'x_gi_d0': 'R',     # (ote) and the 0 key behind them
        'x_b5_vt': 'K',     # (om2) map 5's boss comes: his pictures' set-up in it is the MSX2 edition's alone (if V9K == 0)
        'ffh1': 'K',        # (om4) his shot on a turret or a spike: it reads the record's place (FF_REC) for the marks of weapons 2 and 3
        'nim_rom': 'K',     # (hr1) the neutral interrupt routine (msx/far19.asm): it reads S#0 and returns; nim_on copies it
