@@ -13323,3 +13323,36 @@ model and its checks stand in tools/v9k/ote/. The MSX2 edition's (msx/far13.asm)
 - what a real machine shows is what openMSX shows here: every access is of a kind that a real machine has done right for this game.
 
 **Not done here:** the testers' names (the user's list: one line of the Makefile); state 1 on round 9's own last picture, whose drawing is a step beside this one: `oterun.py PREFIX --from9 --out` proves it on that build.
+
+## OT3 (2026-12-23): round 9's pictures as data for the V9990, the model and the proof
+
+The OMNI tower: its scenery, machines, people, ED-209, the talk, the colours and the HUD's lines, for the steps that load and draw them (OT2B, OT4, OT5). `make -f Makefile -f tools/v9k/r9pic.mk v9r9` writes build/v9k/r9; the generator and its tools: tools/v9k/ot3/, on
+rounds 4's, 5's, 7's and 8's (tools/v9k/jy3, nf3, om3, oc3, imported, not touched). The reports are in build/archive/ot3 (iCloud): format.md (what differs from round 8's files; its sections 0 and 9: what an engine must do otherwise), pictures.md (losses, proof, rules read
+off the captures), lines.txt (the sprites a line with the gate off), previews/ (twelve pairs). No emulator was run and nothing in msx/ or the Makefile was changed; the pictures were not yet drawn by the ROM.
+
+**Verified (V):**
+- **V [OT3] the pictures against the arcade:** the model (tools/v9k/ot3/v9pic9.py) draws from the files alone. **53,299 of 53,299 ticks** of 22 of OT1's runs are equal on the last data (0a310438), their 2,653 snapshots among them: nothing missing, out of place or of another
+  object, every pixel in an entry that has its colour on that line, the HUD whole. The proof was given 22 faults of different kinds and told each. (n9e and n9i play into the ending and through round 8: not looked at. n9n locked its camera at 514: its fight is compared
+  with the arcade's layers put together at 515.)
+- **V [OT3] the layers:** in the shaft layer B is the scenery, dot for dot with the camera, 192 rows of 32 names through a ring of 64; layer A holds the beams, the spike and the lifts' cages in bank 1. On the top row A is the front with its six panes as holes, B the city
+  with a scroll of its own, a quarter of the camera's way, both in bank 0. In the fight B shows front and city as one still picture and A ED-209 in bank 3.
+- **V [OT3] every change of hands is registers alone, in one blank:** the names that the new hand shows were written before, out of sight, in any number of blanks. 14,677 moments tried, half-written ones among them: 0 pixels differ.
+- **V [OT3] the fight's camera is 515 for both parities of the walk** (the arcade: 514 or 515; 20 of 21 runs 515). Nothing at 513 or 514 may be shown.
+- **V [OT3] the lifts' cages in layer A:** 4 phases of 5 x 11 names, 95 patterns; a lift's step writes 60 names, of which 47 at the most change; never two lifts in one tick. The same picture exists as a sprite record for the top row (N9_CAGE); 35,442 ticks drawn both ways: 0 pixels
+  differ. Behind them: people, dome robots, turrets, bars, crates, pickups, grenades; before them RoboCop, every shot, the explosions; no type ever needs both sides at once.
+- **V [OT3] ED-209 is round 8's $2C but for the pod on his back:** 1,120 patterns are in the ROM already, 165 are new; 30 pictures of 15 x 15 names, every place and both facings on the grid of names; a stride changes at most 168 names. His hit is 45 bytes of colours.
+- **V [OT3] four sets of scenery colours, cuts at camera y 388 and x 320 and 640,** and three owners of bank 3 (the crowd, the two men, ED-209): 60 changes in the runs, 0 pixels altered. Front and city share one set: mean dE 4.7 where two banks would have 3.1; the city pays (4.6
+  for 1.7), the front hardly (4.8 for 4.0).
+- **V [OT3] two losses that only the eye found:** the far buildings had the sky's colour and were gone but for loose bits of their edges; the sign at the row's left end had a white corner. Both have an entry chosen by eye now.
+- **V [OT3] the memory:** the head is round 8's five banks as they stand and two of this round's own (V9H9, 16,384 bytes, 391 free); the streams 21,697 bytes; 212 cells are round 9's own, in two pages. The store has round 8's 1,920 places, 1,842 filled; everything is in
+  VRAM at once.
+- **V [OT3] the lines with the gate off** (53,321 ticks, the HUD counted): over 16 in 5.3 % of the ticks (20.2 % with the cages as sprites), on F5 in 19.0 %, on F3 in 16.2 %, 26 at the most; never more than 114 in the picture (144 before).
+- **V [OT3] hue and lightness by pen:** no character's pen is turned over 40 degrees or grey; in the city 3 % of the pixels are the haze's grey, teal here; the spike's lamps are grey, as on round 8; one pen of the crates is tan for grey-green, as on the rounds before.
+- **V [OT3] the build:** the generator gives the same files at every run; tests/test_ot3.py, 17 tests, each check shown to fail on a changed copy.
+
+**Inferred (I):**
+- the set-up mirrors 41 half rows of ED-209's (42 KB) and writes the scenery's first 256 patterns into both halves: counted, not run;
+- the pickup $2 out of the crate $8 on F6: no run opens it; its picture was looked at alone.
+
+**Known differences, for the notes of the test ROM:** the warm haze over the city's horizon is plain sky, some low facades lose the pattern of their windows, the far buildings stand a shade darker; the lamps have three tones for five; the cages are neutral grey; at the lock the
+camera makes one step of 4 or 5 dots; the talk's lines stand 16 lines lower.
