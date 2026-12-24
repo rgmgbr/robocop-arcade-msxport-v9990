@@ -13286,3 +13286,40 @@ The passage through the arcade's round 9 (the code's map 7, the OMNI tower, the 
 - that the camera stands at 515 where the arcade has 514 in half of the cases is seen by nobody: the scenery, the people and the robot move together, and the dot's difference stays for the whole fight.
 
 **Not done here:** the picture (all scenery, ED-209, its missiles, the kidnapper, the president, the talk are not drawn or drawn as round 8's); the points and the ticks of the fight's end against the arcade (OT5); the crowd's rules (OT4); the pace, which borrowed pictures cannot tell.
+
+## OTE (2026-12-24): the arcade's ending, with the port's own lines, the way into it from round 9 and out of it into the name entry; no test ROM
+
+After round 9 the arcade shows RoboCop in his car, the city going past behind its windows, the credits rising beside it, THE END & ALL OVER; then 270,000 points, the name entry, BEST PLAYERS. With it the game has its end. It is a bank of its own, FAR56 (msx/v9k/v9end.asm), and seven packed streams; its facts, its maker, its
+model and its checks stand in tools/v9k/ote/. The MSX2 edition's (msx/far13.asm) stays out of the ROM.
+
+**What it is now:**
+- **The picture is the arcade's,** 144 x 128 dots at its place, every dot: the car and RoboCop in layer A (bank 1), the city in layer B (bank 0), 512 dots wide as the plane, the credits as sprites (bank 2), nine rows of six, cut at the window's edges by twelve black ones before them in the table: 12 a line at the most. All of it is loaded with the display off; from
+  then on no command runs, and a picture is layer B's scroll X, 66 sprites, 48 colours.
+- **Every colour is the arcade's own, to the nearest of the chip's 32 steps.** The city has 19 colours and a bank 15: the four that only its lower part has take the entries of four that only its upper part has, from line 122 on, an entry in each line's blank, as the HUD's bands do it.
+- **The arcade's six states, to the frame:** the last round's picture fades out (78 of its frames), this one fades in (82), stands (6), the column rises a line and the city goes a dot every second frame (2,705), THE END stands (127), all fades out (58). The V9990's frame (59.92 a second) counts the arcade's (57.44) by a 16-bit sum; the levels are the arcade's own, group by group.
+- **State 1 works on whatever picture a round leaves:** the 64 colours are read where every round keeps them (the head's, the blank's list, the HUD's bands' two lists), and the interrupt goes over to the next step's three lists by itself, at line 227. The round's page 0 is given back as it was.
+- **The text** (the user's words): the arcade's 169 rows as they are; behind them UNOFFICIAL / FAN PORT / MSX PORT BY / RODRIGO / G. M. GARCIA, as in the MSX2 edition and at its place, then THANKS TO / MSX BRASIL / OFICIAL; then, once there are any, TESTERS and their names. The Makefile's `ENDING_PORTLINE`, `ENDING_THANKS`, `ENDING_TESTERS` have it: lines with | between them, 12 signs each,
+  40 names at the most; a sign that the arcade's letters do not have stops the build and is named. Six lines stand in the arcade's own gap and take no time. Each one more makes the column two rows longer and state 4 32 frames (0.56 s); all behind it follows as in the arcade. With the thanks the ending is 2.2 s longer than the arcade's, with 40 names 25.6 s; the play time does not count them.
+- **The port's lines share the patterns of ten:** a line's six (it fills one half of each) are written while it is still under the window, one a picture, 64 bytes in the frame's blank behind the sprite table. So there is room for any list.
+- **The sound:** the round's tune fades (the arcade's $C0), stop, the sound's whole start-up in the black, tune $33 with the first picture; $01 as all fades out. $33 has an intro of 24.5 s and then a loop of 44 s without an end: no list is too long for it.
+- **The ways in:** round 9's end (`r4_end`, V9R9) and, in a test build, the 0 key at START, the ending alone. **Out:** 270,000 points, RD "AL" (msx/far15.asm x_bt_end, never run before in this edition), the name entry or, with a score under the table's, straight the attract; a new game. No key ends it, as in the arcade.
+
+**Verified (V):**
+- **V [OTE] the model against MAME** (otecheck.py, every frame of states 2 to 6, the port's lines alone in the column): 2,966 of 2,978 frames equal dot for dot at the chip's 5 bits a channel, 12 off by 1 of 31 within the two fades. Against the arcade's 8 bits, mean and worst colour difference: the car and RoboCop 0.36 and 2.63, the city 0.88 and 2.79, the letters 1.23 and 1.33.
+- **V [OTE] every shown frame against the model,** in the small machine (oterun.py), noise in the memories, with and without an OPL4: with the thanks 3,243 of 3,243 (54.070 s for the arcade clock's 54.069), without them 3,110 of 3,110 (the arcade's own length), with 8 names 3,577 of 3,577, with 40 4,645 of 4,645; none torn; every one of the arcade's frames is seen.
+- **V [OTE] state 1:** from round 9's end, played by keys, and on round 8's last scene: each of its 83 to 85 frames is the round's last picture, line by line with its bands, less the level of its step. 1.40 s for the arcade's 1.36.
+- **V [OTE] the two video chips' frames against each other** in 22 places (state 1) and at every 8th line (states 2 to 6), a processor slower by 5 %: 23,486 frames, no fault. The interrupts are off for 318 us at the most, in the frame's blank; 253 us in the picture, at the four colours' lines.
+- **V [OTE] the way out:** the record (270,000 more, AL, the play time), its name by keys, BEST PLAYERS; the story and round 1 of the next game equal a first game's in every dot; a full table leads to the attract. F5 held on a cheat build changes nothing.
+- **V [OTE] what it asks of the chips:** kinds.py --check --rounds 10: 425 kinds of access, none new to a real machine.
+- **V [OTE] in openMSX** (tools/v9k/ote/oteomsx.tcl; FS-A1GT with a MoonSound and FS-A1ST without an OPL4; by round 9's end with F5 on the cheat build, and by the 0 key with nobody at the keys): 232 pictures of the ending the model's at their moment, 28 of the fade; 36,907 frames under the real chip's rules (chip.py), every rule kept.
+- **V [OTE] the sound beside round 1's in openMSX** (otesound.py): the start-up is round 1's write by write (1,054), and so is every write to the FM from the request to the stop (6,064 in 53 s); the level by the second 0.01 dB beside round 1's in the median, 0.31 at the most; silence behind the stop, the name entry's tune 1.9 s after it. Without an OPL4 0.04 dB in the median.
+- **V [OTE] rounds 1 to 8 are untouched:** against the same tree without the ending, the ROM differs in FAR54 (round 9's end), FAR56, the number of FAR58, two bytes of FAR9 (round 10's bank), the 0 key's in FAR2 and seven places that were empty. 36 games of up to 1,200 ticks (r8guard.py): the same in every tick.
+- tests/test_ote.py: eleven tests, each given a wrong input too (40 made-up names among them).
+
+**Found on the way (V):** the city makes a step of two dots as state 5 begins (frame 3825 of the capture): the arcade counts it twice there. The model has it, as the arcade.
+
+**Inferred (I):**
+- a layer's dots with a colour bank other than 0 fade with the sprites, one of the arcade's frames early: nobody sees it;
+- what a real machine shows is what openMSX shows here: every access is of a kind that a real machine has done right for this game.
+
+**Not done here:** the testers' names (the user's list: one line of the Makefile); state 1 on round 9's own last picture, whose drawing is a step beside this one: `oterun.py PREFIX --from9 --out` proves it on that build.

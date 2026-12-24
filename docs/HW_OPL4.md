@@ -135,6 +135,9 @@ start-ups, and what is written to the chip between the last sound and the first 
 | Round 5 to 6, the second shooting range (from test ROM 64 on, step R6) | MQ_STOP (r4_end) | b9_go, in the black before the text: round 2's own way (fb_go) | tune 8 ($3A) at GO! | - (the tune starts 14.2 s after the clear's jingle does; into the bonus round 14.6 s) | right: the bonus round's code, and in the same play the same effects, count by count (hsvol) |
 | **Round 6 to 7** (step om2a on) | MQ_STOP at the rating's end (bn_next) | x_game_init | $4A at the gun's draw, 1.1 s later tune 1 ($33), round 1's own | 23.9 s when round 6 is played to its end (its tune ends with TIME; the bonus round to round 4 in the same play: 23.9 s); 6.5 s when F5 cuts it | right: the start-up map 1's write by write (hswire, step om4s), a whole game played through it (hsvol) |
 | **Round 7 to 8** (step oc2 on) | MQ_STOP (r4_end) | x_game_init | $4A at the gun's draw, 1.1 s later tune 6 ($35), rounds 2's and 4's own | 10.4 s when F5 cuts the round | right: the start-up map 1's write by write (hswire, step ocs) |
+| **Round 9 to the ending** (step ote on) | the fade of the round's tune as its last picture begins to fade (the arcade's $C0), MQ_STOP in the black | v9end.asm end_in, in the black (fb_rs, x_bonus lead there) | tune 1 ($33), round 1's own, 0.42 s later with the first picture; it ends by MQ_STOP as all fades out | 1.2 s | right: the start-up round 1's write by write, and every write of the tune after it (otesound.py) |
+| The test builds' 0 key (D4 alone): the ending alone | MQ_STOP as the story ends | fr_out, fx_restart_m, end_in | tune 1 ($33) | - | not in a release |
+| The ending to the name entry | MQ_STOP as all fades out (the arcade's $01) | fl_rs, then x_front | tune 10 ($3D) with the page | 1.9 s | right on the wire |
 | The test builds' 4, 5, 7 and 8 keys (D4 alone) | MQ_STOP as the story ends | fr_out, x_game_init | $4A, 1.1 s later the round's tune | 11.6 s (7) | not in a release: no round before it, so the round's black is longer than a way's |
 | Round 6 to the name entry (test ROM 64: its game ended there) | MQ_STOP at the rating's end (bn_next) | fl_rs, then x_front | tune 10 ($3D) | the rating's length, whose tune ends with TIME | right on the wire |
 | The last round to the name entry | MQ_STOP or the continue's tune | fl_rs or bt_restart, then x_front | tune 10 ($3D) with the page, 0.54 s after | 4.1 to 4.7 s; round 7 (step om4s) 3.9 s after its clear, 3.1 s after its GAME OVER's tune; round 8 (step ocs) 4.6 s when F5 ends it, 3.4 s after its GAME OVER's tune | right on the wire; silent on the real machine after the PAUSE hold |
@@ -148,7 +151,7 @@ Each recorded alone from its first note (tools/v9k/hs1/hstune.tcl, hslev.py; the
 
 | Request | Tune | Where | First second RMS / peak | First 3 s | Median | Peak |
 |---|---|---|---|---|---|---|
-| 1 | $33 | rounds 1, 5 and 7 | -24.1 / -12.0 | -24.3 / -12.0 | -23.9 | -6.2 |
+| 1 | $33 | rounds 1, 5 and 7, the ending's credits | -24.1 / -12.0 | -24.3 / -12.0 | -23.9 | -6.2 |
 | 2 | $38 | the bosses | -23.4 / -7.8 | -22.5 / -7.4 | -23.4 | -3.7 |
 | 3 | $32 | the story | -25.7 / -14.4 | -26.4 / -14.4 | -26.9 | -7.9 |
 | 4 | $3C | GAME OVER, the continue | -21.9 / -10.2 | -23.4 / -10.2 | short | -10.2 |
@@ -156,7 +159,7 @@ Each recorded alone from its first note (tools/v9k/hs1/hstune.tcl, hslev.py; the
 | 6 | $35 | rounds 2 and 4 | -25.5 / -11.7 | -27.1 / -11.7 | -24.1 | -6.0 |
 | 7 | $37 | a later round | -21.1 / -10.3 | -20.7 / -8.6 | -22.2 | -5.0 |
 | 8 | $3A | the bonus round | -26.3 / -14.6 | -26.1 / -13.4 | -26.1 | -7.6 |
-| 9 | $39 | the ending | -23.0 / -12.6 | -22.7 / -11.3 | -22.3 | -5.8 |
+| 9 | $39 | round 9's rescue | -23.0 / -12.6 | -22.7 / -11.3 | -22.3 | -5.8 |
 | 10 | $3D | the name entry | -25.7 / -13.2 | -22.2 / -7.5 | -29.5 | -7.3 |
 | 11 | $3B | the clear's jingle | -27.2 / -13.2 | -27.2 / -12.5 | -31.2 | -12.5 |
 

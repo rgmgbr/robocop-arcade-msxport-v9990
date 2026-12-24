@@ -148,6 +148,9 @@ sees them; SP/verify/F9F13_bonus2_ending/run/log.txt):
 | 4010 | | +270,000, round 10, map 8 |
 | 4011 | | **$3D**, the entry |
 
+(Corrected by step ote, 2026-12-24, on every frame of a capture: in state 4 the skyline's x is (frame - 1119) / 2, whole dots, and frame 3825, state 5's second, moves it by two: the arcade counts that step twice. The rest of the
+table holds.)
+
 On the MSX: arcade steps from the VBL accumulator as far9.asm:20-21; fades in 3-bit palette steps; the
 per-line hiding becomes the column copy's clean window (64-191).
 
