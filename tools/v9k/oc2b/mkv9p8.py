@@ -80,6 +80,41 @@ def main(argv):
     left = 5 * BANK - len(h)
     (out / "v9h.bin").write_bytes(bytes(h).ljust(5 * BANK, b"\0"))
 
+    # --- his gun's flash (ot2b; msx/v9k/v9pic8.asm m8_flh): the cells of the pieces that a picture of RoboCop has in front in it, the rest being the same picture
+    #     without it, and those of weapon 3's blast; none of them is in a picture of him
+    def word(a):
+        return int.from_bytes(h[a:a + 2], "little")
+
+    def rec(r):
+        at = E["V9_INDEX_B"] * BANK + 3 * r
+        at = h[at] * BANK + word(at + 1) - 0x8000
+        return [bytes(h[at + 1 + 4 * i:at + 5 + 4 * i]) for i in range(h[at])]
+
+    def cells(pieces):
+        return {int.from_bytes(q[:2], "little") & 0xFFF for q in pieces}
+    him, flash = set(), set()
+    for i in range(11 * 9 * 4):
+        r = [word(E["V9_ROBO"] + 2 * k) for k in (i, i & ~2)]
+        if 0xFFFF in r:
+            continue
+        a, b = map(rec, r)
+        him |= cells(b)
+        assert a[len(a) - len(b):] == b, f"ROBO+{i}: the flash does not stand in front"
+        flash |= cells(a[:len(a) - len(b)])
+    for n in range(N["N8_ROBO3"], N["N8_ROBO3"] + 110):
+        him |= cells(rec(word(E["V9_ENTAB_B"] * BANK + 2 * n)))
+    for n in range(N["N8_BLAST"], N["N8_BLAST"] + 5):
+        flash |= cells(rec(word(E["V9_ENTAB_B"] * BANK + 2 * n)))
+    assert flash and not flash & him and min(flash) >= 256, "the flash's cells"
+    runs = []
+    for c in sorted(flash):
+        if runs and c == sum(runs[-1]) and c & 255:
+            runs[-1][1] += 1
+        else:
+            runs.append([c, 1])
+    inc("T8_flash.inc", ["m8_fla:                         ; his gun's flash: runs of cells, the high byte, the first one's low byte, how many"] +
+        [f"        db {a >> 8}, {a & 255}, {n}" for a, n in runs] + ["        db 0"])
+
     # --- the streams, one a segment: oc3's own, but for layer A's patterns in the walk, which the last of the robots' share
     size = {}
     for name, src, want in (("ce9", "cells8_0", None), ("cea", "cells8_1", None), ("scn", "scen8_0", 12288), ("rb0", "rob8_0", SEG), ("rb1", "rob8_1", SEG), ("rbn", "rob8n", 16200)):

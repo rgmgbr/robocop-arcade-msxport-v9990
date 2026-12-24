@@ -67,6 +67,25 @@ class Data(v9pic8.Data):
                 at += 2 + 3 * len(cols)
         return out
 
+    def flash(self, i):
+        """how many pieces ROBO+i, a picture of RoboCop, has of his gun's flash: they stand in front, the rest is the picture without it"""
+        if i not in self._flash:
+            a, b = (super(Data, self).rec(super(Data, self).number(f"ROBO+{k}")) for k in (i, i & ~2))
+            assert a[len(a) - len(b):] == b
+            self._flash[i] = len(a) - len(b)
+        return self._flash[i]
+    _flash = {}
+
+    def number(self, n):
+        return n if isinstance(n, str) and n.startswith("FLASH") else super().number(n)
+
+    def rec(self, r):
+        """FLASH+i: the flash of ROBO+i alone"""
+        if isinstance(r, str):
+            i = int(r[6:])
+            return super().rec(super().number(f"ROBO+{i}"))[:self.flash(i)]
+        return super().rec(r)
+
     def sprites(self, state):
         """(oc8) state["most"]: what the table takes of a list that is longer"""
         return super().sprites(state)[:state.get("most")]
@@ -229,7 +248,8 @@ class Check(Robots, r7pix.Check):
             else:
                 put("bomb", N("BOMB") + (w >> 1 & 1), x, y + (24 if w & 0x80 and not w & 0x40 else 0))
         self.groups = [[0, self.ncov], None, [self.ncov, len(out)]]                                          # (what gives way: gives_way)
-        for q in self.robocop(p):
+        him = self.robocop(p)
+        for q in him:
             self.seen["RoboCop" + " green" * (q[3] & 1)] += 1
             out.append(q)
             self.beh.append(False)
@@ -258,8 +278,20 @@ class Check(Robots, r7pix.Check):
                 put("turret", N("TURRET") + f - 1, x, y, int(p.hit[r]), True)
         for q in self.solids(p):                                # the crates, what they hold, the bars
             put("bar" if N("BAR") <= q[0] < N("BAR") + 7 else "solid", *q, True)
-        self.each = [i for i, w in self.said.items() if w.startswith("robot's fire")]                        # (what gives way each for itself)
+        self.each = [self.nrob - 2] * (len(him) > 1) + [i for i, w in self.said.items() if w.startswith("robot's fire")]                 # (what gives way each for itself)
         return out
+
+    def robocop(self, p):
+        """(ot2b; msx/v9k/v9pic8.asm m8_flh) his gun's flash is a thing of its own in front of him, as weapon 3's blast is: it gives way on a full line, before the robots' fires"""
+        out = super().robocop(p)
+        if len(out) == 1 and str(out[0][0]).startswith("ROBO+") and int(out[0][0][5:]) & 2 and self.d.flash(i := int(out[0][0][5:])):
+            out = [[f"FLASH+{i}"] + out[0][1:], [f"ROBO+{i & ~2}"] + out[0][1:]]
+        return out
+
+    def whole(self, objs):
+        """the list with the flash in his picture again, as MAME's list has it"""
+        i = next((q[0][6:] for q in objs if isinstance(q[0], str) and q[0].startswith("FLASH")), None)
+        return objs if i is None else [[f"ROBO+{i}"] + q[1:] if q[0] == f"ROBO+{int(i) & ~2}" else q for q in objs if q[0] != f"FLASH+{i}"]
 
     def cages(self):
         return range(self.CAGES)
@@ -540,7 +572,10 @@ class Check(Robots, r7pix.Check):
         whose = {id(q): f and may for q, f in zip(objs, self.beh)}
         self.what = {id(q): self.said.get(i, "RoboCop" if i < self.nrob else "the crowd") for i, q in enumerate(objs)}
         assert len(self.beh) == k
+        him = objs[self.each[0]:self.nrob] if self.each and self.each[0] < self.nrob else []                 # (his gun's flash and he)
         objs = self.gives_way(p, objs, cam, blink)
+        if him and not any(a is him[0] and b is him[1] for a, b in zip(objs, objs[1:])):
+            self.seen["his gun's flash gives way"] += 1
         beh = [whose[id(q)] for q in objs]
         if self.spoil:                                          # (tests/test_oc2b.py: a fault put into the list, which the check must find)
             self.spoil(objs, grid)
@@ -613,7 +648,7 @@ class Check(Robots, r7pix.Check):
                     if not isinstance(n, str) and "N8_" + w in self.o and self.o["N8_" + w] <= n < self.o["N8_" + w] + k:
                         return n - self.o["N8_" + w] + self.o["N8_" + v]
                 return n
-            self.lists(t, s, [[plain(q[0])] + q[1:] for q in objs])
+            self.lists(t, s, [[plain(q[0])] + q[1:] for q in self.whole(objs)])
             a, b = (collections.Counter(tuple(q) for q in w if self.in_view(q, cam)) for w in (s["grid"], grid))
             for what, q in (("the grid: in both", a & b), ("the grid: MAME's alone", a - b), ("the grid: the ROM's alone", b - a)):
                 self.arc[what] += sum(q.values())

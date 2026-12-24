@@ -545,6 +545,9 @@ m8k_34: ld a,FAR34_BANK
 ; V9958's: nobody keeps it here)
 m8_cag: xor a                   ; (before the crowd: no fire yet)
         ld (m8_fn),a
+        ld a,(r_flh)
+        rrca
+        call c,m8_flh
         if V9R9                 ; (ot2b) in the shaft they are layer A's (msx/v9k/v9pic9.asm n9_cg), on the top row, where it is the wall, lift 7's
         ld a,(m9_pt)            ; stands here alone
         or a
@@ -566,6 +569,72 @@ m8c2:   ld de,LF_LEN
         add ix,de
         djnz m8c1
         ret
+
+; --- (ot2b, 2026-12-24) his gun's flash (weapon 3's blast) stands in front of him, one or two sprites a line more than he has: on a full line it is what goes
+; behind everybody for that picture, before the robots' fires (it is their list's first), not a man's legs at the table's end. Its entries are his first
+; ones (msx/v9k/v9r4.asm m4_robo; what stands past the window's edge has none): as many as hold one of its cells, which no picture of him has
+m8_flh: ld a,(g_ebe)
+        bit 7,a                 ; (as a fire's behind the 128th entry: m8_fl has no room for the number and the mark)
+        ret nz
+        ld b,a                  ; B = the first, C = the one looked at
+        ld c,a
+m8h1:   ld a,(nsat)
+        cp c
+        jr z,m8h4
+        ld l,c
+        call m7_ent
+        inc l
+        ld l,(hl)               ; its slot, and that one's cell in DE
+        ld h,0
+        add hl,hl
+        ld de,SLOTKEY
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld a,(hl)
+        inc a
+        jr nz,m8h5
+        ld l,e                  ; a copy's slot (he flashes green, or stands high up: msx/v9k/v9pic4.asm r4_grn): its cell + 1 is in the directory
+        ld h,GDIR/256
+        inc l
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        dec de
+        ld a,d
+        inc a
+m8h5:   dec a
+        and 15
+        ld d,a
+        ld hl,m8_fla
+m8h2:   ld a,(hl)               ; a run of the flash's cells: their high byte (0: no more), the first one's low byte, how many
+        inc hl
+        or a
+        jr z,m8h4
+        cp d
+        ld a,e
+        jr nz,m8h3
+        sub (hl)
+        inc hl
+        cp (hl)
+        inc hl
+        jr nc,m8h2
+        inc c
+        jr m8h1
+m8h3:   inc hl
+        inc hl
+        jr m8h2
+m8h4:   ld a,c
+        cp b
+        ret z
+        ld hl,m8_fn
+        ld (hl),1
+        inc l
+        ld (hl),b
+        inc l
+        ld (hl),c
+        ret
+        include "T8_flash.inc"  ; m8_fla (tools/v9k/oc2b/mkv9p8.py)
 
 ; --- a dome robot's own picture (msx/v9k/v9mach7.asm m7_ro1: IX = its record, HL = N7_ROBOT): HL = its records (A kept). One whose place stands above
 ; the window's line N8_ROB_Y0 shows some of itself where the weapon's icon has one of bank 1's entries: the second ones do without it
@@ -659,9 +728,13 @@ m8o4:   ld a,(hl)
         call m7_rt              ; (A = how many)
         pop bc
         pop de
-        pop hl
         add a,e
         ld e,a
+        ld hl,m7_gs
+        ld a,c
+        cp (hl)
+        call c,m7_dn            ; (his gun's flash, the list's first: it stood in front of the grenades, whose places go down by it too)
+        pop hl
 m8o5:   inc l
         djnz m8o4
         ret
