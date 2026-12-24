@@ -234,19 +234,20 @@ def course(prefix, mode, seed=None, gate=True):
                 if not gate:
                     m.poke("W7_OFF", 1)
             self.watch.tick(self.n)
-            if lives:                                                                       # (60 ticks on each floor, then the next touch takes his life)
+            if lives:                                                                       # (30 ticks on each floor, then he stands until a touch takes his life; 400 ticks without one and he goes on)
                 f, st = NAMES[floor(self.y)], m.peek("r_state")
                 self.here = self.here + 1 if f == self.at else 0
                 self.at = f
-                self.low |= self.here > 60 and f not in self.watch.died and f not in ("fight", "row") and not m.peek("ED_PH")
-                if self.low and st != 6:
-                    m.poke("r_energy", 1)
+                self.low = 30 < self.here < 430 and st != 6 and f not in self.watch.died and f not in ("fight", "row") and not m.peek("ED_PH")
+                self.fill = not self.low
+                if self.low:
+                    m.poke("r_energy", 0)
                     m.poke("lives", 3)
-                if st == 6:
-                    self.low = False
 
         def step(self):
             k = super().step()
+            if self.low and k is not None:
+                k = ""
             if k is not None and mix:
                 if self.left:
                     self.left -= 1
