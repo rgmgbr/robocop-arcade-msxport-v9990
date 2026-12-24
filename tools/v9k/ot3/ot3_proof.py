@@ -16,7 +16,7 @@ by its owner. Then what stands in an entry that the HUD's bands hold on its line
 box and its letters (N9_TROW rows lower than the arcade's); the loss in colour (CIELAB) by place and by object.
 
 The changes of hands ("hands"): where the front goes from layer B to layer A, each half-written step against the whole; before and after the lock's change and
-the one after the robot's end the same picture dot for dot; and at a scene's cut no entry on the screen that changes ("cut").
+the one after the robot's end the same picture dot for dot; in the shaft the lifts' cages as sprites against layer A's ("cages' hands"), at every moment that has one; and at a scene's cut no entry on the screen that changes ("cut").
 
 --fault: the check on purpose made to see one fault of each kind: FAULTS below."""
 import collections
@@ -44,7 +44,8 @@ FAULTS = {"scroll": "the front a line lower", "city": "the city a dot aside", "c
           "missile": "the missile's next picture", "bank": "the robot in the men's bank 3", "flash": "the robot's hit not shown", "gun": "ED-209's gun a picture on", "pod": "the pod's patterns left out",
           "depth": "everybody before layer A", "beam": "a beam's next frame", "scene": "the other scene's colours", "low": "the walk's bottom group in the fight",
           "order": "the president behind the kidnapper", "lock": "the fight's picture at camera 514", "box": "the talk without its box", "letter": "a letter of the talk is another",
-          "hands": "a row of names in the wrong place while the front changes layers"}
+          "hands": "a row of names in the wrong place while the front changes layers", "phase": "a moving cage's names of the next phase", "cage": "the cage's sprite a dot lower than the layer's",
+          "grenade": "the grenades before the cages"}
 
 
 class Arcade:
@@ -74,7 +75,7 @@ class Arcade:
         dome[17:32], men[17:32] = z["last1"][1:], z["men1"][1:]
         men[49:], plain[49:], hit[49:] = z["men3"][1:], z["rob_bank"][1:], z["rob_hit"][1:]
         for t in (base, plain, hit):
-            t[[16 + e for e in S8.FREE1]] = -1                  # nobody but the dome robots and the men wears them
+            t[[16 + e for e in S8.FREE1]] = -1                  # nobody but the dome robots, the cages and the men wears them
         c = np.stack([base, dome, men, plain, hit])
         self.colour = np.stack([c] * len(z["banks"]))           # bank 0 by scene, the picture's camera says which
         self.colour[:, :, 1:16] = z["banks"][:, None, 1:]
@@ -193,7 +194,7 @@ def hud_check(d, st, p, w, labs):
             "HUD pixels of a far colour": int((dist[both] > FAR).sum())}, by
 
 
-def spoil(kind, d, st):
+def spoil(kind, d, st, tr=None):
     """A state with a fault on purpose: the check must see each."""
     st = dict(st)
     if kind == "object" and st["objs"]:
@@ -213,7 +214,9 @@ def spoil(kind, d, st):
     elif kind == "depth":
         st["behind"] = [False] * len(st["behind"])
     elif kind == "beam":
-        st["grid"] = [[k, x, y, f % 5 + 1] for k, x, y, f in st["grid"]]
+        st["grid"] = [[k, x, y, f % 5 + 1] for k, x, y, f in st["grid"]]                # (a cage has one picture)
+    elif kind == "grenade" and tr:
+        st["behind"] = [b and not (o[0] == "o" and (tr["objs"].get(int(o[1:])) or {}).get("type") == 0x1E) for b, o in zip(st["behind"], st["owners"])]
     elif kind == "order":
         a, n = d.o["N9_KID"], len(st["objs"])
         k = sorted(range(n), key=lambda i: not isinstance(st["objs"][i][0], str) and a + 42 <= st["objs"][i][0] < a + 78)            # (the president last: behind)
@@ -248,6 +251,11 @@ def break_data(kind, d):
         d.low_index = lambda st: 0 if real3(st) == 1 else real3(st)
     elif kind == "lock":
         d.o["N9_BXFIGHT"] -= 1
+    elif kind == "phase":
+        d.cage = np.concatenate([d.cage[:1], np.roll(d.cage[1:], 1, 0)])            # (0, at rest, stays)
+    elif kind == "cage":
+        real5, no = d.rec, d.number(d.o["N9_CAGE"])
+        d.rec = lambda r: [(*p[:4], p[4] + 1) for p in real5(r)] if r == no else real5(r)
     elif kind == "hands":
         real4 = d.table_front
 
@@ -272,6 +280,9 @@ def hands(d, st, p, tot):
     for q in tries:                                             # (the camera of the row's walk never comes to x 513: its last three dots here would be x 768's)
         n = int((d.draw(q, hud=False).ent != p.ent)[:, :253 if st["place"] == "fight" and q["place"] == "row" else 256].sum())
         tot.update({"hands": 1, "hands that show another picture": n > 0, "hands' pixels": n})
+    if st.get("sprites"):                                       # the lifts' cages: names or sprites
+        n = int((d.draw(dict(st, **st["sprites"]), hud=False).ent != p.ent).sum())
+        tot.update({"cages' hands": 1, "cages' hands that show another picture": n > 0, "cages' hands' pixels": n})
 
 
 def one(job):
@@ -296,7 +307,7 @@ def one(job):
         z[2] = sorted(z[2] + [(k, name, t)], reverse=True)[:8]
     for t in moments(m, argv):
         st = m.state(t)
-        st0 = spoil(fault, d, st) if fault else st
+        st0 = spoil(fault, d, st, m.run.trace[t]) if fault else st
         p = d.draw(st0, hud=False)
         st = p.state
         pn, want, who, green, owners = arc.picture(t)
@@ -328,6 +339,10 @@ def one(job):
         ka = np.array([same.get(str(o), str(o)) for o in owners] + ["back", "back", "robot", "back", "A"])[np.where(who > 0, who - 1, who)]              # (-5, -4, -3, -2, -1)
         kb = np.array([str(o) for o in st["owners"]] + ["none", "back", a_is])[np.where(p.who > 0, p.who - 1, len(st["owners"]) + np.where(p.who == -1, 2, np.where(p.who == -2, 1, 0)))]
         kb = np.where((kb == "none") & (ka == "back"), "back", kb)                   # (the backdrop's black is the scenery's)
+        for _, x, y, _ in (q for q in st["grid"] if q[0] == "cage"):                 # (no other thing of layer A's stands in a cage's box)
+            sx, sy = x - 15 - st["cam"][0], y - 79 - st["cam"][1] - 36
+            at = np.s_[max(0, sy):max(0, sy + 80), max(0, sx):max(0, sx + 32)]
+            kb[at] = np.where(p.who[at] == -1, "lift", kb[at])
         other = int((bad & (ka != kb)).sum())
         odd = int(((ka != kb) & ~bad & (pn != 0)).sum())                             # (the right entry from another object: seen as right, told all the same)
         tot.update({"wrong object": other, "moments with a wrong object": other > 0, "other entry": n - other, "right entry, another owner": odd})
@@ -350,6 +365,7 @@ def one(job):
         for v in np.unique(p.who):
             q = tr["objs"].get(int(st["owners"][v - 1][1:])) if v > 0 and st["owners"][v - 1][0] == "o" else None
             cls[p.who == v] = {0x1C: 1, C.KID: 2, C.PRES: 2}.get(q["type"], 0) if q else 0
+        cls[kb == "lift"] = 1                                                         # (their 14: drawn for the robots' grey)
         if place == "fight":
             cls[p.who == -1] = 3
             cls[rob & green & (p.who == -1)] = 4
@@ -370,7 +386,7 @@ def one(job):
                 tot.update({"cut": 1, "cuts with an entry on the screen that changes": bool(ch)})
                 if ch:
                     note((f"at cut {i + 1}", str(ch)), int(np.isin(p.ent, ch).sum()), t)
-        if not fault or fault == "hands":
+        if not fault or fault in ("hands", "cage"):
             hands(d, st, p, tot)
         w = m.run.text(t)
         if w is not None:
@@ -404,7 +420,7 @@ def one(job):
     return name, dict(tot), rows, bands, loss, pens
 
 
-WRONG = ("other colour", "band", "HUD missing", "HUD too many", "HUD covered", "HUD pixels of a far colour", "hands that show another picture", "cuts with an entry on the screen that changes", "holes")
+WRONG = ("other colour", "band", "HUD missing", "HUD too many", "HUD covered", "HUD pixels of a far colour", "hands that show another picture", "cages' hands that show another picture", "cuts with an entry on the screen that changes", "holes")
 
 
 def main(argv):

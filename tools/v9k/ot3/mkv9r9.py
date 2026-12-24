@@ -9,7 +9,7 @@ this round's behind them), ot3_hud.py (the bottom HUD group's lines). This file 
 
 The head is round 8's five banks as they stand (V9H8) and two of this round's own (V9H9, the file v9h.bin here) right behind them, by step ot0's lines: the records,
 the index and ENTAB of round 8 are read where they are; the new ones' numbers fall into the new banks by the reader's own sums. STKEY is this round's own, but
-every place that a shared record names shows the same dots as on round 8 (the cage's alone are this round's)."""
+every place that a shared record names shows the same dots as on round 8."""
 import collections
 import json
 import shutil
@@ -45,9 +45,6 @@ GIVES_WAY = M8.GIVES_WAY
 SCEN_CUT = 384                                  # the scenery's first stream: patterns
 MEN_CX = C.MEN_CX                               # the camera's x on the top row from which bank 3 and bank 1's four are the two men's: a scene's cut
 SCNCY, = B0.CUTS                                # the shaft's one cut
-POWER = (596, 920)                              # the camera's y in which layer A shows POWER: between F7's beams (on the window up to 587) and F5's spike (from 937 on), lines
-#                                                 left at either end, where names are wiped and written while layer A is empty; not from 601 on: there the walk's
-#                                                 window would still have POWER's own names (rows 42 and 43) at its foot when it takes over
 CITY_CX = B0.CUT[0]
 FIXED = 578                                     # the first bank's fixed places: the palette at 2, the swaps' runs from 194 on: V9H8's offsets
 SCN_AT = 2 * KEND                               # the scenes in the second bank, behind STKEY; the records behind them
@@ -163,31 +160,7 @@ class Head8:
         return C.flip(C.unpack(self.store[key >> 2]), key & 3)
 
 
-def cage(bk, fit, h8):
-    """{place of the store: the cage's piece in this round's own entries}: the record is round 8's."""
-    import om3_bank0 as B7
-    img, pens = B7.picture(S8.CAGE), fit["pens"]["cage"]
-    x0, y0 = -88, -144                                                               # (picture()'s own corner, from the lift's place)
-    out, seen = {}, np.zeros(img.shape, bool)
-    r = h8.rec(bk.ent[bk.at_of["CAGE"]])
-    for i in range(r[0]):
-        w, ox, oy = struct.unpack_from("<Hbb", r, 1 + 4 * i)
-        px = h8.pixels(h8.stk[w & 0xFFF])
-        assert w >> 12 & 7 == 5 and px.shape == (16, 16)                             # (bank 0)
-        new = np.zeros((16, 16), np.uint8)
-        for y, x in zip(*np.nonzero(px)):
-            p = int(img[oy - y0 + y, ox - x0 + x])
-            assert p >= 0, "the record shows a dot that the arcade's cage has not"
-            new[y, x] = pens[p - 256]
-            seen[oy - y0 + y, ox - x0 + x] = True
-        at = w & 0xFFF
-        assert at not in out or (out[at] == new).all(), ("one place, two pieces that differ here", at)
-        out[at] = new
-    assert (seen == (img >= 0)).all(), "the record does not show the whole cage"
-    return out
-
-
-def store_keys(bk, h8, play, cage_px):
+def store_keys(bk, h8, play):
     """The store: round 8's places kept for the records that both rounds show, this round's keys in the others. Returns (STKEY, own cells, the new records' bytes, a report)."""
     page = lambda i: (i - C.OWN4) // C.PAGE_CELLS                                                                    # noqa: E731
     byp, own, own_at = C.C4.by_pixels({k: v for k, v in h8.store.items() if k < C.OWN4 or page(k) in PAGES}), [], {}
@@ -207,13 +180,11 @@ def store_keys(bk, h8, play, cage_px):
         b = h8.rec(r)
         for i in range(b[0]):
             at = struct.unpack_from("<H", b, 1 + 4 * i)[0] & 0xFFF
-            kept[at] = cage_px.get(at) if at in cage_px else h8.pixels(h8.stk[at])
-    only_cage = {struct.unpack_from("<H", h8.rec(r), 1 + 4 * i)[0] & 0xFFF for r in asked if r != bk.ent[bk.at_of["CAGE"]] for i in range(h8.rec(r)[0])}
-    assert not only_cage & set(cage_px), "another record shows the cage's pieces"
+            kept[at] = h8.pixels(h8.stk[at])
     stk, by_px = [0xFFFF] * KEND, {}
     for at, px in sorted(kept.items()):
         k = h8.stk[at]
-        stk[at] = k if at not in cage_px and (k >> 2 < C.OWN4 or page(k >> 2) in PAGES) else key_of(np.ascontiguousarray(px))
+        stk[at] = k if k >> 2 < C.OWN4 or page(k >> 2) in PAGES else key_of(np.ascontiguousarray(px))
         by_px.setdefault(np.ascontiguousarray(px).tobytes(), at)
     need, first = collections.Counter(), {}
     for r in range(h8.n, len(bk.recs)):
@@ -319,7 +290,7 @@ def head9(bk, h8, stk, new_recs, bank0, last1, scenes, maps):
     return bytes(b0 + b1), {"etype": at_ety, "maps": at_maps, "free": {"first bank": M7.MT_AT - room[1][1], "second bank": BANK - room[0][1]}, "entries": X}, b1at, b3at, mid_at, mid
 
 
-def verify(bk, v9h9, places, cells, cage_px, L):
+def verify(bk, v9h9, places, cells, L):
     """Every number that this round can ask for, by the reader's sums over the seven banks, against the book's pictures."""
     h = (C.G8 / "v9h.bin").read_bytes().ljust(5 * BANK, b"\0") + v9h9
     own = 5                                                                          # V9H9's first bank among the seven
@@ -345,7 +316,7 @@ def verify(bk, v9h9, places, cells, cage_px, L):
             key = stk[w & 0xFFF]
             assert key != 0xFFFF and (ox, oy) == (x, y) and bank_of[(w >> 12) & 5] == bank and bool(w & 0x2000) == bool(fl), i
             got = C.flip(C.unpack(cells[key >> 2]), key & 3)
-            assert (got == (cage_px[w & 0xFFF] if i == bk.at_of["CAGE"] else px)).all(), ("a piece's dots", i)
+            assert (got == px).all(), ("a piece's dots", i)
             seen += 1
     return len(pairs), seen
 
@@ -370,8 +341,7 @@ def main():
     play = HD.Play(bk, L, R)
     assert set(play.count) <= bk.asked, ("a run shows a number that is not among the asked ones", sorted(set(play.count) - bk.asked, key=str))
     h8 = Head8(bk)
-    cage_px = cage(bk, fit, h8)
-    stk, own, new_recs, rep_k = store_keys(bk, h8, play, cage_px)
+    stk, own, new_recs, rep_k = store_keys(bk, h8, play)
     (NEW / "v9k_scenes.inc").write_text(scenes_inc(banks0, b1s))
     maps, at_m = b"", {}
     for nm in ("SMAP", "RMAP", "CMAP", "PMAP"):
@@ -383,7 +353,7 @@ def main():
     v9h, at_h, b1at, b3at, mid_at, mid = head9(bk, h8, stk, new_recs, banks0[0], bk.last1, v9mt.scn_bytes(NEW / "v9k_scenes.inc"), maps)
     at_m = {k: at_h["maps"] + v for k, v in at_m.items()}
     cells = {**h8.store, **{C.OWN9 + i: b for i, b in enumerate(own)}}
-    n_num, n_pcs = verify(bk, v9h, at_h, cells, cage_px, L)
+    n_num, n_pcs = verify(bk, v9h, at_h, cells, L)
     (NEW / "v9h.bin").write_bytes(v9h)
     # --- the cells
     js = {"cells": {}, "patterns": {}, "zx0": {}}
@@ -402,6 +372,7 @@ def main():
     write_streams(js, "walk9", L["patW"], 512)
     write_streams(js, "pod9", pod, 512)
     write_streams(js, "talk9", L["talk"]["pats"], 512)
+    write_streams(js, "cage9", L["cage"]["pats"], 512)
     js["patterns"]["pod9"]["patterns"] = len(R["pats"])
     assert (NEW / "walk9_0.zx0").read_bytes() == (C.G8 / "walk8_0.zx0").read_bytes(), "the walk's patterns are not round 8's"
     raw = R["names"].astype("<u2").tobytes()
@@ -439,10 +410,8 @@ def main():
     packed = {"cells": sum(p["packed"] for p in pages), **{n: sum(s["packed"] for s in p["streams"]) for n, p in js["patterns"].items()}, "rob9n": js["zx0"]["rob9n"]["packed"]}
     js["packed"] = dict(head=len(v9h), **packed, streams=sum(v for k, v in packed.items() if k != "walk9"))
     (NEW / "v9r9.json").write_text(json.dumps(js, indent=1, default=float) + "\n")
-    rows = bk.rows.copy()
-    rows[S8.ROW_CAGE] = [fit["pens"]["cage"].get(224 + i, 0) for i in range(16)]     # (this round's own: round 8's record in other entries)
-    np.savez_compressed(NEW / "fit9.npz", banks=banks0, city=fit["city"], front=fit["front"], hole=fit["hole"], penmap=rows, bank_of=bk.bank_of, last1=bk.last1, men1=men["bank1"], men3=men["bank"],
-                        gmap=gm, rob_pens=R["col"]["pens"], rob_bank=R["col"]["bank"], rob_hit=R["col"]["hit"], cage=np.array(sorted(fit["pens"]["cage"].items())),
+    np.savez_compressed(NEW / "fit9.npz", banks=banks0, city=fit["city"], front=fit["front"], hole=fit["hole"], penmap=bk.rows, bank_of=bk.bank_of, last1=bk.last1, men1=men["bank1"], men3=men["bank"],
+                        gmap=gm, rob_pens=R["col"]["pens"], rob_bank=R["col"]["bank"], rob_hit=R["col"]["hit"], cage=np.array(sorted(S.CAGE_PENS.items())),
                         solids=np.array([[i, ox, oy, *to] for (i, ox, oy), to in sorted(bk.solids.items())]))
     swap_in()
     print(f"mkv9r9: {len(bk.recs)} records ({h8.n} of them round 8's), {at_h['entries']} new entries, {len(own)} own cells in {len(pages)} pages, of the other rounds' {others}; keys {rep_k}; the head's own "
@@ -462,7 +431,8 @@ WHAT = {**{k: v.replace("N8_", "N9_") for k, v in M8.WHAT.items() if k not in ("
         "PRES": "ETYPE's row of the president $28: the same, frames 1-6 (7 to 9 never come: he takes no hit)",
         "TANK1": "the thug $01 with a tank on his back (gun kind 5), in olive (palette 10): + 2 x (frame - 1) + facing",
         "TANK8": "the same in palette 8's suit",
-        "FLAME": "that thug's flame: + 6 x direction (0, 4, 8) + age (0-5)"}
+        "FLAME": "that thug's flame: + 6 x direction (0, 4, 8) + age (0-5)",
+        "CAGE": "a lift's cage, whole, from the lift's x, y (its corner stands at x - 15, y - 79), in bank 1: n9_cage's picture dot for dot, for the top row"}
 
 
 def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
@@ -472,7 +442,7 @@ def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
     db = lambda k, vs: f"{k}:".ljust(16) + "db " + ",".join(str(int(v)) for v in vs)                                  # noqa: E731
     o = ["; build/v9k/r9/v9k9.inc: generated by tools/v9k/ot3/mkv9r9.py: round 9's objects drawn by code and its layers, in round 8's v9k8.inc's way.",
          f"; Every number under {S.NEW_AT} is round 8's own (N9_x = N8_x) and stands in V9H8's ENTAB; the ones from {S.NEW_AT} on are this round's, in V9H9's first bank (two bytes each",
-         f"; from offset {S.ENT_AT} on). A new record's number is {S.REC0} + i: its index entry stands there at {3 * S.IDX0} + 3 i. One table of round 8's has moved: SOL"]
+         f"; from offset {S.ENT_AT} on). A new record's number is {S.REC0} + i: its index entry stands there at {3 * S.IDX0} + 3 i. Two tables of round 8's have moved: SOL and CAGE"]
     for k, at in sorted(bk.at_of.items(), key=lambda q: q[1]):
         if k in WHAT:
             assert at >= S.NEW_AT or N8[f"N8_{k}"] == at, k
@@ -504,9 +474,7 @@ def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
           eq("N9_LOCKCX", C.LOCK_CX, "the camera's x in the fight, whatever his step's parity"), eq("N9_BOSSCX", C.BOSS_CX, "the first tick with the camera's x here or over it locks it"),
           eq("N9_BXSUB", 8 * LY.CITY_COL, "layer B's x scroll on the top row: 256 + ((cx - 256) >> 2) - this"),
           eq("N9_BXFIGHT", 256, "in the fight"), eq("N9_BYFIGHT", 4),
-          eq("N9_CITYCX", CITY_CX, "layer B turns from the shaft's ring to the city at this x of the camera (any one from 257 to 323 serves: no pane is on the window)"),
-          eq("N9_PW0", POWER[0], "layer A shows POWER from this y of the camera (round 8's M8_PW0): F7's beams are on the window up to 587, POWER's own rows 42 and 43 on the walk's from 601 on"),
-          eq("N9_PW1", POWER[1], "to this one (M8_PW1): F5's spike is on it from 937 on")]
+          eq("N9_CITYCX", CITY_CX, "layer B turns from the shaft's ring to the city at this x of the camera (any one from 257 to 323 serves: no pane is on the window)")]
     o += ["; --- layer A in the shaft (palette bank 1): the beams $18 and the spike $17, round 8's names, boxes and rules (n8_beam, n8_spike)",
           same("BEAMH"), same("BEAMDX"), same("BEAMDY"), same("SPIKEH"), same("SPIKEDX"), same("SPIKEDY")]
     for nm in ("beam", "spike"):
@@ -519,6 +487,15 @@ def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
         o += [f"n9_{nm}:"] + rows
         typ = next(k for k, v in LY.LY8.GRID.items() if v[0] == {"beam": "laser", "spike": "spike"}[nm])
         assert [int(v) for ln in rows for v in ln.split(";")[0].split("db")[1].split(",")] == [int(v) for f in range(LY.LY8.FRAMES) for v in L["grid"][typ][f].ravel()], nm
+    cg = L["cage"]
+    at = lambda n: LY.CAGE_AT + n - 1 if n else 0                                                                     # noqa: E731
+    o += ["; --- the lifts' cages, layer A's over the whole shaft (palette bank 1), beside the beams and the spike: N9_CAGEW x N9_CAGEH names, whole again with each step of a lift (2 px;",
+          "; 4 when it comes down by itself). A lift at (x, y): column (x - 272) / 8 (26, 2, 14), first row ((y >> 3) - 10) and 63, names from n9_cage + N9_CAGEB x ((y and 7) / 2) on, row",
+          "; by row, 2 B a name, 0 the empty pattern. At a floor the phase is 0; a lift that he lets go of between two stands in any. POWER is sprites in the whole round",
+          eq("N9_CAGEP", LY.CAGE_AT, "its patterns in layer A's half, cage9_0: the rows 69 and 70, one row behind N9_TALK"), eq("N9_CAGEPN", len(cg["pats"]), "patterns"),
+          eq("N9_CAGEW", LY.CAGE_W), eq("N9_CAGEH", LY.CAGE_H), eq("N9_CAGEB", 2 * LY.CAGE_W * LY.CAGE_H, "bytes a phase, four phases"), "n9_cage:"]
+    for p, q in enumerate(cg["names"]):
+        o += ["        dw " + ",".join(f"{at(int(v)):4d}" for v in ln) + (f"    ; phase {p}: y and 7 = {2 * p}, its first line is line {2 * p + 1} of the first row" if not r else "") for r, ln in enumerate(q)]
     o += [f"; --- layer A in the fight (palette bank 3): the big robot $25. rob9n holds its {len(R['names'])} pictures facing right, {RB.COLS} columns by {RB.ROWS} rows, 2 B a name, small numbers:",
           "; 3 x (frame - 1) + gun, then the six of the dying one: 24 + 3 x (bob / 3 - 1) + gun. Facing left is the same rows read backwards. The pattern of small number n > 0:",
           f"; N9_RB0 + N9_RBLK x facing + n, and N9_RSKIP more from {RB.RSPLIT} on. The numbers 1 to {RB.RBLK} are round 8's patterns (rob8_0 to rob8_2 as they stand), {RB.POD_N + 1} on the",

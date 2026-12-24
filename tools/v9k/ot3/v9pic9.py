@@ -6,7 +6,7 @@ rounds 4's, 5's, 7's and 8's v9pic4.py to v9pic8.py with round 9's files).
     v9pic9.py STATE.json OUT.png          a moment given by hand
     v9pic9.py --state RUN TICK            prints the moment as such a json
 
-STATE.json: as v9pic8.py's, and "place": "shaft", "row", "fight" or "end" (ot3_state.py), "men": whether bank 3 is the two men's, "box": whether the talk's
+STATE.json: as v9pic8.py's, with the lifts' cages in "grid" where layer A has them (["cage", x, y, 1]: the shaft), in "objs" (N9_CAGE) where they are sprites; and "place": "shaft", "row", "fight" or "end" (ot3_state.py), "men": whether bank 3 is the two men's, "box": whether the talk's
   box stands, "talk": its letters [[row, column, the arcade's word], ...]; "robots": [[1, x, y, facing, body 1-8, gun 0-2, bob, flash]]
 
 What it reads: V9H8 (build/v9k/r8/v9h.bin) and V9H9 (build/v9k/r9/v9h.bin) as seven banks behind one another, by the reader's sums for map 7: ENTAB, the index,
@@ -72,6 +72,7 @@ class Data(P8.Data):
         self.put("A", 0, un("walk8_0", C.G8))
         self.put("A", o["N9_AROW"], first[:o["N9_AROWN"]])
         self.put("A", o["N9_TALK"], un("talk9_0"))
+        self.put("A", o["N9_CAGEP"], un("cage9_0"))
         right = np.concatenate([un(f"rob8_{i}", C.G8) for i in range(3)])
         pod = un("pod9_0")
         assert len(right) == o["N9_RBLK"] and len(pod) == o["N9_PODS"]
@@ -97,6 +98,8 @@ class Data(P8.Data):
         for kind, nm in P8.WALK.items():
             h = o[f"N9_{nm}H"]
             self.grid[kind] = (np.array(w(f"n9_{nm.lower()}")).reshape(-1, h, 2), o[f"N9_{nm}DX"], o[f"N9_{nm}DY"])
+        self.cage = np.array(w("n9_cage")).reshape(4, o["N9_CAGEH"], o["N9_CAGEW"])
+        assert 2 * self.cage[0].size == o["N9_CAGEB"]
         n = np.frombuffer(C.zx0.unpack((g / "rob9n.zx0").read_bytes()), "<u2").astype(np.int64)
         self.pics = n.reshape(-1, o["N9_R1ROWS"], o["N9_RCOLS"])
         assert self.pics[0].size == o["N9_R1B"] // 2 and len(self.pics) == 30
@@ -172,8 +175,21 @@ class Data(P8.Data):
         return state["place"] in ("fight", "end")
 
     def power(self, state):
-        """Whether layer A shows POWER and its bar (bank 2), so that no sprite does."""
-        return state["place"] == "shaft" and self.o["N9_PW0"] <= state["cam"][1] <= self.o["N9_PW1"]
+        """Whether layer A shows POWER and its bar: never on this round, the lifts' cages have it over the whole shaft."""
+        return False
+
+    def table_a(self, state):
+        """Layer A's names in the shaft: round 8's beams and spikes, and the lifts' cages whose box of names is on the window, 5 x 11 names each."""
+        g, o = state.get("grid") or (), self.o
+        n = super().table_a(dict(state, grid=[q for q in g if q[0] != "cage"]))
+        for _, x, y, _ in (q for q in g if q[0] == "cage"):
+            assert (x - 272) % 8 == y % 2 == 0, (x, y, "a cage off the grid of names")
+            r, c = (y >> 3) - 10, (x - 272) >> 3
+            if -8 * o["N9_CAGEH"] < 8 * r - state["cam"][1] - 36 < H:
+                at = np.ix_([(r + k) & 63 for k in range(o["N9_CAGEH"])], [c + k for k in range(o["N9_CAGEW"])])
+                assert not n[at].any(), (x, y, "a cage where another thing of layer A's stands")
+                n[at] = self.cage[(y & 7) >> 1]
+        return n
 
     def table_front(self, state):
         """Layer A's names on the top row: the front, y 288 on from row 36 on; x 256-511 give way to x 768-1023 in the fight. The talk's box and its letters over it.
@@ -243,12 +259,6 @@ class Data(P8.Data):
             a = self.shown("A", self.table_r(state), (ys + ay) % 512, (xs + ax) % 512)
             return [np.where(a > 0, 48 + a, 0), back]
         a = self.shown("A", self.table_a(state), (ys + ay) % 512, (xs + ax) % 512)
-        if self.power(state):
-            assert not a.any(), "a beam or a spike on the window while layer A has POWER"
-            for hx, hy, q in () if self._bare else self.whole_hud(state):
-                if self.of_layer((hx, hy, q)):
-                    a[hy:hy + 16, hx:hx + 16] = q
-            return [a, back]
         return [np.where(a > 0, 16 + a, 0), back]
 
     def owner3(self, state):

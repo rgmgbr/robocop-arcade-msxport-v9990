@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ot3com as C  # noqa: E402
 import oc3_hud as HD8  # noqa: E402
 import oc3_robots as RB8  # noqa: E402
+import ot3_layers as LY  # noqa: E402
 import ot3_robot as RB  # noqa: E402
 import ot3_sprites as S  # noqa: E402
 import ot3_state as ST  # noqa: E402
@@ -84,10 +85,13 @@ class Play(HD8.Play):
                             for e in np.flatnonzero(h):
                                 self.low_by[st][(who, b, int(e))] += c * int(h[e])
         for (st, kind, f, yl), c in grid.items():
-            typ = next(k for k, v in L["gridbox"].items() if v[0] == kind)
-            _, w, h, dx, dy = L["gridbox"][typ]
-            img = np.stack(L["patW"])[L["grid"][typ][f]].transpose(0, 2, 1, 3).reshape(8 * h, 8 * w)
-            for j in range(8 * h):
+            if kind == "cage":
+                img, dy = L["cage"]["img"], LY.CAGE_DY
+            else:
+                typ = next(k for k, v in L["gridbox"].items() if v[0] == kind)
+                _, w, h, dx, dy = L["gridbox"][typ]
+                img = np.stack(L["patW"])[L["grid"][typ][f]].transpose(0, 2, 1, 3).reshape(8 * h, 8 * w)
+            for j in range(len(img)):
                 if 0 <= yl + dy + j < J.WINH:
                     self.use[st][yl + dy + j, 16:32] += c * np.bincount(img[j], minlength=16)
         last = robot_last(robot)

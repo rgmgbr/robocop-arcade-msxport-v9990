@@ -5,12 +5,13 @@
 
 The engine reads round 8's head as it stands (its records, its index, ENTAB, ROBO and BODY) and two banks of this round's right behind it (step ot0's lines of
 2026-12-23, 13:20). So whatever rounds 8 and 9 share has round 8's number and record: the throwers, the dome robots, the turrets, the bombs, shells and lobs, the
-bar, the cage, RoboCop. New entries begin at NEW_AT, new records at REC0: numbers whose place, by the reader's own sums, falls into the new banks. They are:
+bar, RoboCop. New entries begin at NEW_AT, new records at REC0: numbers whose place, by the reader's own sums, falls into the new banks. They are:
 
 - the tables of round 8's that need another picture somewhere, whole: the thug $01 (olive as on round 8, and the blue suit, round 4's records) and the thrown
   man $02 (frames 1 to 4), through ETYPE; SOL, the solids by type (type 4);
 - MISSILE ($26: 32 pictures of one cell, bank 1's fires; its launch flash is the lob's: LOBF); KID ($27) and PRES ($28), in ETYPE's form too, by colours of
-  their own (men()); TANK1 and TANK8, the thug with the flamethrower's tank in olive (round 7's records) and in the suit of palette 8; FLAME, round 7's.
+  their own (men()); TANK1 and TANK8, the thug with the flamethrower's tank in olive (round 7's records) and in the suit of palette 8; FLAME, round 7's;
+- CAGE, the lift's cage once more, in bank 1: over the shaft it is names of layer A in these same entries (ot3_layers.py cages()), a sprite on the top row.
 
 bk.asked tells which numbers this round can ask for: the cells of round 8's other records give their places in the store to the new ones."""
 import sys
@@ -31,7 +32,7 @@ BK2 = C.BANK // 2
 IDX0, ENT_AT = 193, 1024                        # in the first new bank: the first index entry's number (3 bytes each: they begin behind the palette and the
 #                                                 swaps' runs, at 579), the new entries' place
 REC0, NEW_AT = C.BANK + IDX0, 4 * BK2 + ENT_AT // 2                              # the first new record's number, the first new entry's
-TABLES = (("T01", 192), ("T02", 96), ("SOL", 16), ("MISSILE", 32), ("KID", 42), ("PRES", 36), ("TANK1", 32), ("TANK8", 32), ("FLAME", 54))
+TABLES = (("T01", 192), ("T02", 96), ("SOL", 16), ("MISSILE", 32), ("KID", 42), ("PRES", 36), ("TANK1", 32), ("TANK8", 32), ("FLAME", 54), ("CAGE", 1))
 NF1, NF2 = 16, 4                                # the frames of $01's and $02's rows of ETYPE
 TANK_F = (1, 2, 3, 4, 6, 7, 8)                  # the frames that a thug with a gun or a tank shows (5 and 9 never come; 10-12 are the gunless ones'
 BLUE_F = TANK_F + (13, 14, 15, 16)              # that drop from above, all olive; 13-16 the ones that stand and wait)
@@ -44,6 +45,11 @@ BANK_OF = (1, 3, 3, 1, 1, 1)
 KID_PAL, PRES_PAL = 2, 5                        # the arcade's palettes
 SEEN = {("PRES", f): (1,) if f <= 4 else (0,) for f in range(1, 7)}    # he walks to RoboCop looking left, stands held looking right (every run; the code
 #                                                 has no other way: he takes no hit, so that frames 7 to 9 never come: no records)
+
+
+# The cage's pens (palette 14's) in bank 1's entries: the nearest of those that no run of the bands' and no scene changes while a cage is on the window (4 and 8 are the
+# weapon's icon's blues down to MID's line; 14 turns into the men's skin where the last lift is off the window already): six greys, no hue, mean dE 6.7 (in bank 0: 5.9)
+CAGE_PENS = {225: 2, 227: 2, 228: 2, 229: 6, 230: 6, 231: 14, 232: 14, 233: 3, 234: 3, 235: 5, 236: 5, 237: 5, 238: 10, 239: 10}
 
 
 def missile_cells(f):
@@ -206,6 +212,7 @@ def build(m=None, bk=None):
     rows[R(ROW_KID)], rows[R(ROW_PRES)] = m["pens"][KID_PAL], m["pens"][PRES_PAL]
     rows[R(ROW_KSKIN)], rows[R(ROW_PSKIN)] = m["skin_pens"][KID_PAL], m["skin_pens"][PRES_PAL]
     rows[R(ROW_KGUN)] = m["gun"]
+    rows[S8.ROW_CAGE], bank_of[S8.ROW_CAGE] = [CAGE_PENS.get(224 + i, 0) for i in range(16)], 1            # (round 8's record of it is not asked for)
     shown1 = V.lab(V.shown(m["bank1"]).astype(float))
 
     def ways(code, p):
@@ -239,6 +246,7 @@ def build(m=None, bk=None):
     for d in FLAME_D:
         for age in range(6):
             later("FLAME", 6 * d + age, S7.flame_cells(d, age), lambda c: [S8.ROW_FIRE if c[1] == 4 else S4.pal_row(c[0] % n, c[1])])
+    later("CAGE", 0, S8.CAGE, lambda c: [S8.ROW_CAGE])
     new, NC, _ = RC.recut_all(raw, piece_img, bank_of)
     bk.n8, bk.e8, bk.e_sol = len(bk.recs), len(bk.ent), bk.at_of["SOL"]
     assert bk.e8 <= BK2, bk.e8

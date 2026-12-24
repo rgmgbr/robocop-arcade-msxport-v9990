@@ -8,7 +8,9 @@ build/archive/ot3/format.md. With a build tree (BUILD, else build/) that has rou
 - store: the places of round 8's, nobody's rows empty, of the other rounds' pages only the three named;
 - streams: they unpack to the raw files and fit the ROM's window, 40 KB in all; the walk's patterns are round 8's to the byte;
 - layers: no name past its patterns, the top row's front whole in the copy that layer A has, the panes its only holes, each pattern on its own rows;
-- grid: the beams and the spike stand on the grid of names; apart: none of them is in the window with POWER's range, nor with the fight's picture;
+- grid: the beams and the spike stand on the grid of names;
+- cages: a lift's cage in layer A and as a sprite are one picture, dot for dot, in each of its four places on the grid, in entries that no band and no scene
+  changes there; apart: no two things of the shaft's ever want the same names while both are in the window, none of them stands on the fight's rows;
 - robot: every picture drawn in both facings and in a hit, on the lines and columns of its box, the pod with it;
 - fight: bank 3's four owners, 45 bytes each; what stands beside the robot wears no entry of it;
 - hands: layers A and B change places with the same picture before and after, whatever row of names is reached;
@@ -34,13 +36,14 @@ from test_jy3 import BANK, asm, equates, swaps  # noqa: E402
 
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build") / "v9k"
 G3, G4, G7, G8, G9 = BUILD / "game3", BUILD / "game4", BUILD / "r7", BUILD / "r8", BUILD / "r9"
-SHARED8 = ("ROBO3", "BLAST", "SPARK", "MARK", "BAR", "W2", "W3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOB", "LOBF", "CAGE", "EDFL", "TURTOP", "ROBTOP")
-OWN = {"T01": 192, "T02": 96, "SOL": 16, "MISSILE": 32, "KID": 42, "PRES": 36, "TANK1": 32, "TANK8": 32, "FLAME": 54}
+SHARED8 = ("ROBO3", "BLAST", "SPARK", "MARK", "BAR", "W2", "W3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOB", "LOBF", "EDFL", "TURTOP", "ROBTOP")
+OWN = {"T01": 192, "T02": 96, "SOL": 16, "MISSILE": 32, "KID": 42, "PRES": 36, "TANK1": 32, "TANK8": 32, "FLAME": 54, "CAGE": 1}
 TYPES = {0x01: 0xD1, 0x02: 0xD1, 0x0E: 0x80, 0x1D: 0xA1, 0x27: 0xA0, 0x28: 0x80}         # on, and how their flash is made
 WINDOW = 16384                                  # a stream's most: the ROM's window
 # where the arcade has them (ot1's arcade.md): the beams' and the spike's places; the robot's in the fight, its y
 BEAMS = [(x, y) for y in (1647, 1391, 623) for x in (391, 423, 455)]
 SPIKES = [(343, 1263)]
+LIFTS = ((480, 1656, 1768), (288, 1528, 1656), (480, 1400, 1528), (288, 1272, 1400), (384, 760, 1272), (480, 632, 760), (288, 488, 632))      # a lift's x, its highest and its lowest y
 ROBOT_X, ROBOT_Y = (624, 832), 479
 PANES = range(579, 820, 48)                     # the six windows' left edges: 45 dots wide, y 320-479
 CUTS = (388, 320, 640)                          # the scenes' cuts: the camera's y in the shaft, then its x on the top row
@@ -92,7 +95,7 @@ def robot(x, face=0, hit=0, body=1, gun=1, bob=None):
 def check_head(t, r):
     e, o, at = r.e, r.o, r.js["head_at"]
     t.assertEqual(len(r.raw), 2 * BANK)
-    t.assertEqual([e["V9_ENTAB_B"], e["V9_INDEX_B"], e["V9_STK_B"], o["N9_RECB"], o["N9_SCN"], e["V9_ETYPE"]], [252, 253, 1, 251, 5920, 2088])
+    t.assertEqual([e["V9_ENTAB_B"], e["V9_INDEX_B"], e["V9_STK_B"], o["N9_RECB"], o["N9_SCN"], e["V9_ETYPE"]], [252, 253, 1, 251, 5920, 2090])
     t.assertEqual((o["N9_REC0"], o["N9_ENT0"]), (8192 + 193, 16384 + 512))
     t.assertIn(r.raw[0x1F80:0x1F82], (bytes(2), b"MT"))                             # (tools/v9k/m2d/v9mt.py writes its MT there)
     spans = [(0, 0, at["index"], "palette and swaps"), (0, at["index"], at["index"] + 3 * len(r.news), "index"),
@@ -137,10 +140,9 @@ def check_shared(t, r):
     for k, n, f in ((1, "T01", 16), (2, "T02", 4), (0x27, "KID", 7), (0x28, "PRES", 6)):
         t.assertEqual((struct.unpack_from("<H", on[k])[0], on[k][2]), (r.o["N9_" + n], f), k)
     old = v9pic8.Data(G8)                                                           # a picture of round 8's: the same dots at the same places
-    cage = r.o["N9_CAGE"]                                                           # (the cage's in this round's entries)
     for n in [*range(r.o["N9_ROBO3"], r.o["N9_ROBO3"] + 110), *range(r.o["N9_BAR"], r.o["N9_BAR"] + 6), *range(r.o["N9_ROBOT"], r.o["N9_ROBOT"] + 9),
               *range(r.o["N9_TURRET"], r.o["N9_TURRET"] + 7), *range(r.o["N9_SHELL"], r.o["N9_SHELL"] + 16), *range(r.o["N9_EDFL"], r.o["N9_EDFL"] + 12),
-              *(f"ROBO+{i}" for i in range(0, 396, 3)), *(f"BODY+{i}" for i in range(0, 84, 5)), cage]:
+              *(f"ROBO+{i}" for i in range(0, 396, 3)), *(f"BODY+{i}" for i in range(0, 84, 5))]:
         try:
             a, b = old.number(n), r.d.number(n)
         except AssertionError:
@@ -148,7 +150,7 @@ def check_shared(t, r):
         t.assertEqual(a, b, n)
         for p, q in zip(old.rec(a), r.d.rec(b), strict=True):
             x, y = old.cell(p[0]), r.d.cell(q[0])
-            t.assertEqual((p, ((x > 0) == (y > 0)).all() if n == cage else (x == y).all()), (q, True), n)
+            t.assertEqual((p, (x == y).all()), (q, True), n)
 
 
 def check_objects(t, r):
@@ -229,7 +231,7 @@ def check_layers(t, r):
     t.assertTrue(all(hole[:, x - 256:x - 256 + 45].sum() > 6000 for x in PANES))
     t.assertFalse((d.pic[:27] == 0).any() or (d.city == 0).any() or (d.city33 == 0).any())
     used = {k: set((np.flatnonzero(v.any((1, 2))) >> 6).tolist()) for k, v in d.vram.items()}
-    t.assertTrue(used["A"] <= {0, *range(1, 14), *range(39, 64), *range(64, 69), *range(78, 82)}, used["A"])      # none on the shutters', the store's, the slots'
+    t.assertTrue(used["A"] <= {0, *range(1, 14), *range(39, 64), *range(64, 71), *range(78, 82)}, used["A"])      # none on the shutters', the store's, the slots'
     t.assertTrue(used["B"] <= set(range(10)), used["B"])
     names = [d.robot_name(f, k) for f in (0, 1) for k in (*range(1, o["N9_RBLK"] + 1), *range(o["N9_PODN"] + 1, o["N9_PODN"] + 1 + o["N9_PODS"]))]
     t.assertEqual(len(set(names)), len(names))
@@ -254,23 +256,52 @@ def check_grid(t, r):
     t.assertGreater(int((r.picture("shaft", 256, 1520, grid=[["laser", x, 1647, 5] for x in (391, 423, 455)]).who == -1).sum()), 1000)
 
 
+def check_cages(t, r):
+    import numpy as np
+    o, d = r.o, r.d
+    t.assertEqual((d.cage.shape, o["N9_CAGEB"], o["N9_CAGEP"] % 32), ((4, 11, 5), 110, 0))
+    names = set(d.cage[d.cage > 0].tolist())
+    t.assertEqual(names, set(range(o["N9_CAGEP"], o["N9_CAGEP"] + o["N9_CAGEPN"])))    # every pattern is asked for
+    t.assertTrue(all(d.vram["A"][n].any() for n in names))
+    ink = set(np.unique(d.vram["A"][sorted(names)]).tolist()) - {0}
+    pieces = r.d.rec(d.number(o["N9_CAGE"]))
+    t.assertEqual(({p[1] for p in pieces}, any(p[2] for p in pieces), len(pieces)), ({1}, False, 10))
+    runs = [*swaps(r.raw, r.e["V9_SW_BLANK"])[0], *swaps(r.raw, r.e["V9_SW_MID"])[0], *(((b, i + k), tuple(c)) for q in d.low_runs for b, i, cols in q for k, c in enumerate(cols))]
+    lent = {e for (b, e), c in runs if b == 1 and tuple(c) != r.play(1, e)}            # the entries of its bank that a band shows in another colour: the icon's
+    t.assertTrue(lent >= {4, 8} and not ink & lent, (ink, lent))
+    t.assertEqual((ink & {4, 8, 13, 14}, d.four[0].tolist()), ({14}, d.four[1].tolist()))              # of the four by scene one, which keeps its colour until the camera is at x 320
+    for x, top, foot in LIFTS:
+        for y in (foot, foot - 2, foot - 4, foot - 6, (top + foot) // 4 * 2, top):
+            cy = max(ROW + 10, y - 240)                                               # (the lift 7's last lines are the top row's: there it is a sprite)
+            a = r.picture("shaft", 256, cy, grid=[["cage", x, y, 1]])
+            b = r.picture("shaft", 256, cy, objs=[[o["N9_CAGE"], x, y, 0]], owners=["lift"], behind=[False])
+            t.assertTrue((a.ent == b.ent).all() and ((a.who == -1) == (b.who == 1)).all(), (x, y))
+            t.assertEqual((int((a.rgb != b.rgb).sum()), int(a.count.max())), (0, 0), (x, y))
+            ys, xs = (a.who == -1).nonzero()
+            t.assertEqual((int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max())), (x - 271, x - 240, y - 79 - cy - 36, y - cy - 36), (x, y))
+            q = r.picture("shaft", 256, cy, grid=[["cage", x, y, 1]], objs=[[o["N9_SOL"], x, y - 30, 0]], owners=["c0"], behind=[True])       # who stands behind it
+            t.assertTrue((q.ent == a.ent)[a.who == -1].all() and (q.who == 1).any(), (x, y))
+    t.assertFalse(d.power({"place": "shaft", "cam": [256, 700], "robots": []}))        # POWER is sprites everywhere
+
+
 def check_apart(t, r):
-    """The walk's things and POWER never share the window, nor the walk's and the fight's: 8 lines at the least between them."""
-    o = r.o
-    t.assertTrue(o["N9_SCNCY"] + 100 < o["N9_PW0"] < o["N9_PW1"])
-    for kind, places, dy, h in (("laser", BEAMS, o["N9_BEAMDY"], 8 * o["N9_BEAMH"]), ("spike", SPIKES, o["N9_SPIKEDY"], 8 * o["N9_SPIKEH"])):
-        for x, y in places:
-            a, b = y + dy - 36 - 212, y + dy + h - 36                              # on the window while a < cy < b
-            t.assertTrue(b + 8 <= o["N9_PW0"] or a - 8 >= o["N9_PW1"], (kind, y, a, b))
-            t.assertGreater(b, ROW + 8)                                              # (F7's last lines leave it over the row's camera: wiped before the fight)
-    for cy, on in ((o["N9_PW0"] - 1, False), (o["N9_PW0"], True), (o["N9_PW1"], True), (o["N9_PW1"] + 1, False)):
-        t.assertEqual(r.d.power({"place": "shaft", "cam": [256, cy]}), on, cy)
-        t.assertFalse({(cy + 36 + ln >> 3) & 63 for ln in (0, 211)} & {42, 43} and 42 <= ((cy + 36) >> 3 & 63) <= 43, cy)
-        seen = {(cy + 36 + ln >> 3) & 63 for ln in range(212)}                    # the names of POWER's two rows are not on the walk's window at either end
-        t.assertFalse(seen & {42, 43}, cy)
+    o, boxes = r.o, []
+    for name, places, dx, dy, w, h in (("beam", BEAMS, o["N9_BEAMDX"], o["N9_BEAMDY"], 2, o["N9_BEAMH"]), ("spike", SPIKES, o["N9_SPIKEDX"], o["N9_SPIKEDY"], 2, o["N9_SPIKEH"])):
+        boxes += [(name, (x + dx - 256) // 8, w, (y + dy) // 8, h) for x, y in places]
+    boxes += [(f"lift {i}", (x - 272) // 8, o["N9_CAGEW"], (y >> 3) - 10, o["N9_CAGEH"]) for i, (x, top, foot) in enumerate(LIFTS) for y in range(top, foot + 1, 2)]
+    boxes = sorted(set(boxes))
+    seen = lambda q: (8 * (q[3] - 31) + 1, 8 * (q[3] + q[4]) - 37)                     # the camera's y, from and to, with a line of it on the window                 # noqa: E731
     fight = {(o["N9_AYFIGHT"] + ln >> 3) & 63 for ln in range(212)}
-    t.assertFalse(fight & set(range(36, 63)))                                        # the front's rows are out of the fight's sight
-    t.assertTrue(fight >= set(range(0, 14)) - {0, 1, 2, 3})                          # F7's beams' are not
+    for i, a in enumerate(boxes):
+        t.assertTrue(0 <= a[1] and a[1] + a[2] <= 32, a)
+        for b in boxes[:i]:
+            if a[0] == b[0] and a[0][:4] == "lift" or a[1] >= b[1] + b[2] or b[1] >= a[1] + a[2] or not {(a[3] + k) & 63 for k in range(a[4])} & {(b[3] + k) & 63 for k in range(b[4])}:
+                continue
+            (p, q), (u, v) = seen(a), seen(b)
+            t.assertLess(min(q, v), max(p, u, ROW), (a, b))                            # the same names: never both on the window
+    t.assertFalse(fight & set(range(36, 63)))                                        # the front's rows are out of the fight's sight, and so is lift 7's cage up there
+    t.assertFalse(fight & {((488 >> 3) - 10 + k) & 63 for k in range(o["N9_CAGEH"])})
+    t.assertTrue(fight >= set(range(4, 14)))                                         # F7's beams' are not: wiped before
 
 
 def check_robot(t, r):
@@ -480,10 +511,6 @@ class Data9(unittest.TestCase):
             return text("v9k9.inc", old, old[:old.rindex(" ")] + f" {v}")
 
         ent = lambda n: 2 * (n - 16384)                                                # noqa: E731
-        scene = BANK + o["N9_SCN"] + 80 + 35 + 3 * 7                                    # scene 1's entry 8's red
-        inc = (G9 / "v9k_scenes.inc").read_text()
-        numbers = [m.span() for m in re.finditer(r"-?\d+", inc[inc.index("scn_tab:"):]) if "db" or m]
-        del numbers
         wrong = {"head": word("v9h.bin", ent(o["N9_MISSILE"]), 9000),
                  "shared": equ("W2", o["N9_W2"] + 1),
                  "objects": word("v9h.bin", ent(o["N9_PRES"]) + 20, 0xFFFF),
@@ -491,7 +518,8 @@ class Data9(unittest.TestCase):
                  "streams": word("rob9n.bin", 400, 7),
                  "layers": word("v9h.bin", o["N9M_TILE"] + 8 * int(r.raw[o["N9M_RMAP"] + 40]), 300),
                  "grid": equ("SPIKEDX", -6),
-                 "apart": equ("PW0", 580),
+                 "cages": text("v9k9.inc", "n9_cage:\n        dw 4416,", "n9_cage:\n        dw 4417,"),
+                 "apart": equ("BEAMDX", 17),
                  "robot": equ("RDXL", -55),
                  "fight": word("v9h.bin", ent(o["N9_MISSILE"]) + 6, r.d.number(o["N9_KID"])),
                  "hands": word("v9h.bin", o["N9M_PMAP"] + 16 * 6 + 2, 0x0101),
@@ -499,7 +527,6 @@ class Data9(unittest.TestCase):
                  "pens": text("v9k9.inc", "n9_b3robot:     db 1,1,1,", "n9_b3robot:     db 9,9,9,"),
                  "bands": word("v9h.bin", e["V9_SW_MID"] + 3, 0x0101),
                  "talk": equ("TROW", 0)}
-        del scene
         self.assertEqual(set(wrong), set(CHECKS))
         for i, (k, do) in enumerate(wrong.items()):
             with self.subTest(k, i=i), tempfile.TemporaryDirectory() as tmp:
