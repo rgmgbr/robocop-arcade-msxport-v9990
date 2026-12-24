@@ -431,7 +431,7 @@ WHAT = {**{k: v.replace("N8_", "N9_") for k, v in M8.WHAT.items() if k not in ("
         "PRES": "ETYPE's row of the president $28: the same, frames 1-6 (7 to 9 never come: he takes no hit)",
         "TANK1": "the thug $01 with a tank on his back (gun kind 5), in olive (palette 10): + 2 x (frame - 1) + facing",
         "TANK8": "the same in palette 8's suit",
-        "FLAME": "that thug's flame: + 6 x direction (0, 4, 8) + age (0-5)",
+        "FLAME": "that thug's flame: + 6 x direction (0, 2, 4, 6, 8) + age (0-5)",
         "CAGE": "a lift's cage, whole, from the lift's x, y (its corner stands at x - 15, y - 79), in bank 1: n9_cage's picture dot for dot, for the top row"}
 
 

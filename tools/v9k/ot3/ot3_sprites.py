@@ -36,7 +36,8 @@ TABLES = (("T01", 192), ("T02", 96), ("SOL", 16), ("MISSILE", 32), ("KID", 42), 
 NF1, NF2 = 16, 4                                # the frames of $01's and $02's rows of ETYPE
 TANK_F = (1, 2, 3, 4, 6, 7, 8)                  # the frames that a thug with a gun or a tank shows (5 and 9 never come; 10-12 are the gunless ones'
 BLUE_F = TANK_F + (13, 14, 15, 16)              # that drop from above, all olive; 13-16 the ones that stand and wait)
-FLAME_D = (0, 4, 8)                             # the flame's directions: level, or down from the floor above (the diagonal ones were $02's in round 7)
+FLAME_D = (0, 2, 4, 6, 8)                       # the flame's directions by the man's aim (his frames 5 to 8): level, down and, which no recording shows, down across
+#                                                 (he aims so at a RoboCop between the two: msx/obj01.asm o1_aim)
 NO_SOLID = (5, 6, 10, 11, 12, 13, 14, 15)       # the types of solid that round 9 does not have (it has $0, $1, $4, the crates $7, $8, $9 and what is in them: $1, $2, $3;
 #                                                 nobody opens $8 in ot1's runs)
 KID_F, PRES_F = 7, 6                            # frames; the entry is ETYPE's: 6 x (frame - 1) + 2 x kind + facing (0: he looks right, 1: left), all kinds alike

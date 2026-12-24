@@ -158,7 +158,7 @@ def check_objects(t, r):
     for k, n in OWN.items():
         t.assertEqual(sets[k][1], n, k)
         a = sets[k][0]
-        never = {"FLAME": [i for i in range(54) if i // 6 not in (0, 4, 8)], "SOL": (5, 6, *range(10, 16))}.get(k, ())         # (the flame flies level or straight down)
+        never = {"FLAME": [i for i in range(54) if i // 6 % 2], "SOL": (5, 6, *range(10, 16))}.get(k, ())         # (the flame flies level, straight down or between the two)
         t.assertEqual([i for i in range(n) if not r.d.known(a + i)], [*never], k)
     spans = sorted(v for k, v in sets.items())
     t.assertTrue(all(a + n <= b for (a, n), (b, _) in zip(spans, spans[1:])))
