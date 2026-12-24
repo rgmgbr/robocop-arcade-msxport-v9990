@@ -346,10 +346,10 @@ class Picture(unittest.TestCase):
                 self.assertEqual(bool(err), table, name)
 
     def test_a_picture_in_anothers_place(self):
-        """the men's tables hold another picture where the one meant never comes in this round; if it comes all the same it is told (here the olive man's walk is put among them)"""
+        """the men's tables hold another picture where the one meant never comes in this round; if it comes all the same it is told (here the blue man's walk is put among them)"""
         c = self.X.Check(PRE)
         at = c.o["N9_T01"]
-        walk = {at + 6 * f + 2 + e for f in range(4) for e in (0, 1)}
+        walk = {at + 6 * (16 + f) + 2 + e for f in range(4) for e in (0, 1)}
         self.assertFalse(walk & c.stand)
         self.assertTrue({at + 6 * 4 + 2, at + 6 * (16 + 8) + 2, c.o["N9_T02"], c.o["N9_TANK8"] + 16} <= c.stand)      # (on his knee, blue in the air, a falling man who aims, palette 8's in the air)
         c.stand |= walk
