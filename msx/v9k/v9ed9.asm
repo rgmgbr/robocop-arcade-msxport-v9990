@@ -1624,8 +1624,11 @@ T7_HOLD:   equ 32
 t7_step:
         ld a,(t7_td)
         dec a
+        jr nz,t7s1
+        ld (t9_n),a             ; (no word waits: msx/v9k/v9ed9.inc)
         ld hl,t7_script
-        jr z,t7_head
+        jr t7_head
+t7s1:
         ld a,(t7_h)
         or a
         jr nz,t7_hold
@@ -1656,10 +1659,10 @@ t7_hold:
         ld hl,t7_h
         dec (hl)
         ret nz
+        call t7_clr             ; (behind the last line too: the box stands empty in the round's last picture)
         ld a,(t7_k)
         or a
         ret nz
-        call t7_clr
         ld hl,(t7_p)
 t7_head:                        ; HL -> a line's header: x, display line, sound
         ld de,t7_x
@@ -1688,11 +1691,53 @@ t7_char:                        ; A = a glyph at the cursor's cell, the cursor i
         ret z
         ld (hl),0
         jp sfx
-t7_cur:                         ; B = a glyph (0 blank, 1 the cursor) at the cursor's cell
-        ret
-t7_clr:                         ; the box's words wiped
+t7_clr: ld hl,0                 ; the box's words wiped (talk_clear)
+        ld b,h
+        jr t7_put
+t7_cur:                         ; B = a glyph (0 blank, 1 the cursor) at the cursor's cell: for the next picture (msx/v9k/v9boss9.asm b9_aft)
+        ld a,(t7_y)             ; its name's address: C000h + 128 x (the arcade's row + T9_TROW) + 2 x its column; the display's line is 8 x the row - 48,
+        add a,48+8*T9_TROW      ;   x 8 x the column
+        ld l,a
+        ld h,0C00h/256
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,(t7_x)
+        rrca
+        rrca
+        or l
+        ld l,a
+t7_put: ld a,(t9_n)             ; HL = the address (0: all words away), B = the glyph
+        cp T9_QN
+        ret nc                  ; (never: two a tick, and a picture every three ticks)
+        ld c,a
+        inc a
+        ld (t9_n),a
+        dec a
+        add a,a
+        add a,c
+        ld c,b
+        ex de,hl                ; (DE = the address)
+        ld hl,t9_q
+        add a,l
+        ld l,a
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc l
+        ex de,hl
+        ld b,0
+        ld hl,t9_gly
+        add hl,bc
+        ld a,(hl)
+        ld (de),a
         ret
         include "talk7.inc"
+        if (t9_q/256) != ((t9_q+3*T9_QN-1)/256) | (T7_CY0 != 8*T9_WR0-48) | (T7_CH != 8*T9_WRN)
+        error "msx/v9k/v9ed9.asm: the talk's words cross a page, or stand in other rows"
+        endif
+        include "T9_talk.inc"   ; t9_gly: by talk7.inc's glyph, its pattern behind N9_TALK (tools/v9k/ot5/mktalk9.py)
 x9_e:                           ; FAR58's end
         if x9_e > 0C000h
         error "msx/v9k/v9ed9.asm: past the bank's end"

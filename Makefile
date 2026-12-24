@@ -1246,6 +1246,7 @@ v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9r8 v9r9 v9bonus sfx
 	cp $(V9G8)/v9p8.inc $(V9G8)/T8_*.inc $(BUILD)/rom/
 	$(VPYTHON) -I tools/v9k/ot2b/mkv9p9.py $(BUILD)/v9k/game $(V9G4) $(V9G7) $(V9G8) $(BUILD)/v9k/r9 $(V9G9)
 	cp $(V9G9)/v9p9.inc $(V9G9)/T9_*.inc $(BUILD)/rom/
+	$(VPYTHON) -I tools/v9k/ot5/mktalk9.py $(BUILD)/conv/talk7.inc $(BUILD)/v9k/r9/v9k9.inc $(IMG)/maincpu.bin $(BUILD)/rom/T9_talk.inc
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 	cp $(BUILD)/v9k/game/v9mt.inc $(BUILD)/v9k/game/v9mtd.inc $(BUILD)/v9k/game/v9mts.inc $(BUILD)/rom/

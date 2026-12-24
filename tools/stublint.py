@@ -131,7 +131,7 @@ T4_m4_vfront T4_r4_gt0 T4_r4_gtt jy3hud jy3low v9k4e v9p4
 T5_M4_GMAP1 T5_M4_GMAP2 T5_M4_GMAP3 T5_cab3 T5_ld_zt T5_low T5_lownib T5_m4_lift T5_n3 T5_pens T5_r4_gt0 T5_r4_gtt v9p5
 T7_M4_GMAP1 T7_M4_GMAP2 T7_M4_GMAP3 T7_M7_GMAP1L T7_boss T7_cov T7_hudq T7_ld_zt T7_low T7_lownib T7_pens T7_r4_gt0 T7_r4_gtt v9p7
 T8_M4_GMAP1 T8_M4_GMAP2 T8_M4_GMAP3 T8_M7_GMAP1L T8_flash T8_grid T8_hudq T8_ld_zt T8_low T8_lownib T8_pens T8_r4_gt0 T8_r4_gtt T8_rgreen T8_rob v9p8
-T9_M4_GMAP1 T9_M4_GMAP2 T9_M4_GMAP3 T9_M7_GMAP1L T9_M7_GMAP3L T9_city T9_grid T9_hudq T9_ld_zt T9_low T9_lownib T9_pens T9_r4_gt0 T9_r4_gtt T9_rob v9p9
+T9_M4_GMAP1 T9_M4_GMAP2 T9_M4_GMAP3 T9_M7_GMAP1L T9_M7_GMAP3L T9_bob T9_city T9_grid T9_hudq T9_ld_zt T9_low T9_lownib T9_pens T9_r4_gt0 T9_r4_gtt T9_rob T9_talk v9p9
 anim bike_tab bikeh_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells bpp0_tab cagepic camlocks clamppic crane_tab crates ed209_tab
 ending_tab far10x far12x far14x far17x far18x far23x far24x far27x far28x far29x far2x far30x far31x far33x far34x far37x far55x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
 music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab sfx_tabv slabpic solids
