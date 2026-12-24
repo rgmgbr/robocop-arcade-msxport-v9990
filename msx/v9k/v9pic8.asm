@@ -803,7 +803,11 @@ m8b1:   set 5,(hl)
         add hl,de
         djnz m8b1
         ret
-m8_bms: dw DBM_S0, DBM_S1, DBM_S2, DBM_S3, DBM_S4, DBM_S5, DBM_S6, DBM_S7, DBM_S8       ; the dome robots' bombs (m7_bmb)
+        if V9R9                 ; the dome robots' bombs (m7_bmb); (ot2b) the later place in front, as everywhere in the arcade's lists
+m8_bms: dw DBM_S8, DBM_S7, DBM_S6, DBM_S5, DBM_S4, DBM_S3, DBM_S2, DBM_S1, DBM_S0
+        else
+m8_bms: dw DBM_S0, DBM_S1, DBM_S2, DBM_S3, DBM_S4, DBM_S5, DBM_S6, DBM_S7, DBM_S8
+        endif
         if ($-m8_bms != 2*DBM_N6) | ((FF_ST & 255)+46 > 256) | (FF_SLOTS > 24)
         error "msx/v9k/v9pic8.asm: the bombs' or the fixed fighters' places moved"
         endif

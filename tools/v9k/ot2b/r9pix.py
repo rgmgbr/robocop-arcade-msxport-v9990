@@ -118,6 +118,14 @@ class Check(r8pix.Check):
         """the lifts whose cages are sprites: in the shaft none (layer A's), on the top row the seventh"""
         return [] if self.was[1] == 0 else [6]
 
+    def bombs(self):
+        return reversed(super().bombs())
+
+    def crowd(self, p):
+        """the later slot in front, as the arcade's; nobody who waits behind his door"""
+        E = self.en
+        return [a for a in super().crowd(p)[::-1] if not (p.b(a + E["type"]) == 1 and p.b(a + E["act"]) == 0xFF)]
+
     def objects(self, p):
         """round 8's list; the grenades stand behind layer A with the enemies"""
         out = super().objects(p)
@@ -126,9 +134,9 @@ class Check(r8pix.Check):
         return out
 
     def man(self, p, a, out):
-        """the thug $01 with a tank on his back (gun kind 5) has pictures of his own, in his olive or in palette 8's suit"""
+        """the thug $01 with a tank on his back (gun kind 5) has pictures of his own, in his olive or in palette 8's suit, but for his flight in death (frames 10 to 12)"""
         E = self.en
-        if p.b(a + E["type"]) == 1 and p.b(a + E["f1e"]) == TANK:
+        if p.b(a + E["type"]) == 1 and p.b(a + E["f1e"]) == TANK and p.b(a + E["frame"]) < 10:
             g, suit = int(p.b(a + E["flash"]) != 0), "TANK8" if self.suit(p, a) else "TANK1"
             self.seen[f"{suit}{' green' if g else ''}"] += 1
             out.append([self.o["N9_" + suit] + 2 * (p.b(a + E["frame"]) - 1) + (p.b(a + E["face"]) & 1), p.w(a + E["x"]), p.w(a + E["y"]), g])
@@ -173,6 +181,11 @@ class Check(r8pix.Check):
                 out.append(["cage", p.w(a + 2), p.w(a + 4), 1])
                 self.seen["cage"] += -88 < (p.w(a + 4) & ~7) - 80 - p.w(self.L["cam_y"]) - 36 < 212
         return out
+
+    def in_view(self, q, cam):
+        if q[0] == "cage":                                      # (a lift's: 11 rows of 5 names)
+            return -88 < (q[2] & ~7) - 80 - cam[1] - 36 < 212
+        return super().in_view(q, cam)
 
     # --- the layers
     def layers(self, p, cam, st):

@@ -1275,6 +1275,28 @@ m4_spk: ld hl,(pk_f)            ; (msx/v9k/v9r5.asm m4_spk) the spark of a shot 
 
 m4_one:                         ; list 1: the enemies, the hostage, the man that arrests, the taker
         ld hl,M4_L1
+        if V9R9                 ; (ot2b) the last one first: a later slot stands in front, as in the arcade's list (MAME n9n, n9u: of the crowd's dots that show
+        ld a,(hl)               ; another man or robot than there 97 in 100 go with this)
+        ld b,a
+        add a,a
+        add a,l
+        ld l,a                  ; (m4_vis: the list lies in one page)
+        inc b
+        jr m4o3
+m4o2:   ld d,(hl)
+        dec hl
+        ld e,(hl)
+        inc hl
+        push hl
+        push bc
+        push de
+        pop ix
+        call m4_vis
+        pop bc
+        pop hl
+        dec hl
+        dec hl
+        else
         ld b,(hl)
         inc b
         jr m4o3
@@ -1289,6 +1311,7 @@ m4o2:   inc hl
         call m4_vis
         pop bc
         pop hl
+        endif
 m4o3:   djnz m4o2
         if V9R7
         ret
@@ -1621,7 +1644,7 @@ m4wx3:  ld a,b
 m8_r3:  ds M7_CUT-$,0           ; (oc2: the room that round 7's columns take above: free)
         endif
         if V9R7
-        if ($ != M7_CUT) | (m4o3 != M7_ONE)
+        if ($ != M7_CUT) | ((m4o3 != M7_ONE) & (V9R9 = 0))      ; (M7_ONE: the flights', which map 7 has not)
         error "msx/v9k/v9r4.asm: m4_cut or m4_one off msx/v9k/v9ram7.inc's M7_CUT, M7_ONE"
         endif
         endif

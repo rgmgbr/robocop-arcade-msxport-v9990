@@ -1324,13 +1324,22 @@ h8_om8: ld b,a
         ld hl,m7_ro1
         jr h7fr
         if V9R9
-h9o1:   ld a,(ix+en_f1e-en_on)  ; (ot2b) and a thug with the flamethrower has records of his own
+h9o1:   ld a,(ix+en_act-en_on)  ; (ot2b) a thug who waits behind his door ($01's action FFh) is not drawn: the rules say so with his first tick, which the
+        inc a                   ; round's opening holds back for a second (MAME: 5,734 of 5,734 ticks unseen)
+        jr z,h9o2
+        ld a,(ix+en_frame-en_on)
+        cp 10                   ; one with the flamethrower has records of his own, but flying dead (10 to 12) he is the gunless man
+        ld a,b
+        jp nc,X31_m2_om8
+        ld a,(ix+en_f1e-en_on)
         cp 6
         ld a,b
         jp nz,X31_m2_om8
         pop de
         ld hl,m7_tnk
         jr h7fr
+h9o2:   pop de
+        ret
         endif
         endif
 h7_l1:  ld hl,m7_l1

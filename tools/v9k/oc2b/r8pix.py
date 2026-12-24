@@ -216,7 +216,7 @@ class Check(Robots, r7pix.Check):
                 q = p.m(L["shot_vel3"] + 4 * p.b(L["sk_c"]), 4)
                 x, y = x + j4chk.s8(q[1]), y + j4chk.s8(q[3])
             put("punch", e["V9_EB_BASE"] + 8, x, y)
-        for i in range(L["DBM_N6"]):                            # the dome robots' bombs and their bursts (r7pix.py: the same bytes, nine places)
+        for i in self.bombs():                                  # the dome robots' bombs and their bursts (r7pix.py: the same bytes, nine places)
             a = L[f"DBM_S{i}"]
             if p.b(a) != L["DBM_T"]:
                 continue
@@ -241,15 +241,8 @@ class Check(Robots, r7pix.Check):
         self.groups[1] = [len(out), len(out) + len(gren)]
         for q in gren:
             put("grenade", *q)
-        seen = []
-        for a in self.slots():                                  # the crowd, by slot; the dome robots among them, each behind its fire
-            if not p.b(a) or p.b(a + E["hid"]):
-                continue
+        for a in self.crowd(p):                                 # the dome robots among them, each behind its fire
             t = p.b(a + E["type"])
-            q = bytes(p.m(a + E["type"], E["face"] - E["type"] + 1)) + bytes(p.m(a + E["pal"], E["f1e"] - E["pal"] + 1))
-            if p.b(a + E["dead"]) and q in seen:                # (a dead man in another's very picture and place)
-                continue
-            seen.append(q)
             if t == 0x1C:
                 g, x, y, k = int(p.b(a + E["flash"]) == 1), p.w(a + E["x"]), p.w(a + E["y"]), p.b(a + E["f1e"])
                 if 9 <= k < 13:
@@ -270,6 +263,22 @@ class Check(Robots, r7pix.Check):
 
     def cages(self):
         return range(self.CAGES)
+
+    def bombs(self):
+        return range(self.L["DBM_N6"])
+
+    def crowd(self, p):
+        """the slots of the crowd that are drawn, front first: the first one's, but for a dead man in another's very picture and place"""
+        E, seen, out = self.en, [], []
+        for a in self.slots():
+            if not p.b(a) or p.b(a + E["hid"]):
+                continue
+            q = bytes(p.m(a + E["type"], E["face"] - E["type"] + 1)) + bytes(p.m(a + E["pal"], E["f1e"] - E["pal"] + 1))
+            if p.b(a + E["dead"]) and q in seen:
+                continue
+            seen.append(q)
+            out.append(a)
+        return out
 
     def solids(self, p):
         """The crates, what they hold and what lies in the open, with its label; at their places in the list the bars $11 (kind 2; their state is the frame, 1 to 6, 0 none: msx/solids.asm sd_bar)"""
