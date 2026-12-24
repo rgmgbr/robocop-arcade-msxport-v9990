@@ -13,7 +13,9 @@
 ; 384 + the phrase) at 200000h + 12 x the phrase: 8-bit, the start, the loop on the zero, the end; LFO and VIB
 ; 0, AR 15, D1R 0, DL 0, D2R 0, RC 15, RR 15, AM 0 (the OKI's sound as it is, cut at once at a key-off).
 ; The order: $3E-$4A, $4C-$4F (17 phrases, 129,725 bytes), then $4B with 256 KiB or more (opl_on 0Ah on); 128 KiB
-; ends at 21FFFFh. The banks are read at 8000h (the code runs at A000h), the interrupts off meanwhile (the VBL's
+; ends at 21FFFFh. (ots) There $4B, the voice of round 9's talk (4,325 bytes), takes the place of the last one, $4F (5,358:
+; the freed hostage's, round 2's alone), at round 9's own start-up, and $4F comes back at the next one (okl_sw): some 50 ms,
+; in the black. The banks are read at 8000h (the code runs at A000h), the interrupts off meanwhile (the VBL's
 ; sound maps 8000h itself), bank 3Fh mapped back after.
 ; (OR2) The waits, as the YMF278B's manual (p. 12) and an OPL4 game that plays right on real machines: BUSY (status
 ; bit 0; LD never) polled clear before each register select and before each data access (okl_bz: at most 403 us; a
@@ -41,12 +43,8 @@ x_ok_load:
         ld (OPLR+5),ix
         ld de,0211h             ; register 2: tones 384-511's headers at 200000h; the memory's access on
         call okl_wr
-        ld c,20h
         ld hl,OKL_MAG
-        call okl_adr
-        ld a,(OKL_LAT)
-        or a
-        call nz,okl_rd
+        call okl_ard
         ld hl,okl_sig
         ld b,4
 okl1:
@@ -55,7 +53,7 @@ okl1:
         jr nz,okl_go
         inc hl
         djnz okl1
-        jr okl_x                ; (loaded already)
+        jr okl_sw               ; (loaded already)
 okl_go:
         ld a,i                  ; (the interrupts off: P/V their state)
         push af
@@ -79,24 +77,19 @@ okl2:
         cp 0Ah
         ld a,0Dh                ; $4B with 256 KiB or more
         call nc,okl_one
-        ld c,20h                ; the signature, last
-        ld hl,OKL_MAG
-        call okl_adr
+        ld hl,OKL_MAG           ; the signature, last (ots: and the byte behind it, okl_sw's)
+        call okl_a20
         ld hl,okl_sig
-        ld b,4
+        ld b,5
 okl3:
         ld e,(hl)
         call okl_wd
         inc hl
         djnz okl3
-        ld c,20h                ; (PW1) the signature read back: wrong (writes that did not land: a chip not working), the
-        ld hl,OKL_MAG           ;   wave RAM counts as absent (opl_on's bits 6-2 cleared: the voices on v1.0.0's path,
-        call okl_adr            ;   msx/opl4/oki.asm ok_cmd's pq_c1; the FM's mix back to the reset's -9 dB, as without
-        ld a,(OKL_LAT)          ;   the phrases); the next snd_init finds no signature and loads again
-        or a
-        call nz,okl_rd
-        ld hl,okl_sig
-        ld b,4
+        ld hl,OKL_MAG           ; (PW1) the signature read back: wrong (writes that did not land: a chip not working), the
+        call okl_ard            ;   wave RAM counts as absent (opl_on's bits 6-2 cleared: the voices on v1.0.0's path,
+        ld hl,okl_sig           ;   msx/opl4/oki.asm ok_cmd's pq_c1; the FM's mix back to the reset's -9 dB, as without
+        ld b,5                  ;   the phrases); the next snd_init finds no signature and loads again
 okl_r4:
         call okl_rd
 okl_rb: cp (hl)                 ; (the checks' faults: a wrong byte here)
@@ -119,6 +112,45 @@ okl_ok:
         call P5J_TMR
         ld (P5_TE),hl
         endif
+        pop af
+        jp po,okl_sw
+        ei
+okl_sw:                         ; (ots) 128 KiB: $4B or $4F, whichever this passage's round may ask for, in the last phrase's place;
+        ld a,(opl_on)           ;   the byte behind the signature says which one lies there
+        sub 6
+        cp 4
+        jr nc,okl_x             ; (more: every phrase has its own place; or the load above failed)
+        ld a,(st_map)
+        cp 7                    ; round 9 (the code's map 7): the talk's $4B
+        ld b,0Dh
+        jr z,okw1
+        ld b,11h
+okw1:
+        ld hl,OKL_MAG+4
+        call okl_ard
+        call okl_rd
+        cp b
+        jr z,okl_x
+        ld hl,12*11h            ; the place: $4F's header, which stays as it is
+        call okl_ard
+        ld hl,OPLR+2
+        ld c,3
+okw2:
+        call okl_rd
+        ld (hl),a
+        dec hl
+        dec c
+        jr nz,okw2
+        ld a,i
+        push af
+        di
+        push bc
+        ld b,c                  ; (0: neither of them, until all its bytes are there: a reset meanwhile)
+        call okl_mk
+        pop af                  ; (A = the phrase)
+        call okl_one            ; (A kept)
+        ld b,a
+        call okl_mk
         pop af
         jp po,okl_x
         ei
@@ -188,6 +220,10 @@ okl_s2: in a,(0C4h)
         endif
 okb0:   pop bc
         ret
+okl_mk:                         ; (ots) the byte behind the signature = B: the phrase in the last place
+        ld hl,OKL_MAG+4
+        call okl_a20
+        ld e,b
 okl_wd:                         ; E to the wave memory (register 6; its address goes on)
         ld d,6
         jr okl_wr
@@ -204,6 +240,14 @@ okl_rd:                         ; A = the wave memory's next byte
         endif
         endif
         jr okl_dl
+okl_ard:                        ; (ots) the same for a read: a latch's first byte taken too
+        call okl_a20
+        ld a,(OKL_LAT)
+        or a
+        ret z
+        jr okl_rd
+okl_a20:                        ; (ots) the wave memory's address 20h:HL
+        ld c,20h
 okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
         ld d,3
         ld e,c
@@ -238,8 +282,7 @@ okl_one:                        ; phrase A (command 3Eh + A): its header, then i
         add a,a
         ld l,a
         ld h,0
-        ld c,20h
-        call okl_adr
+        call okl_a20
         ld a,(OPLR+2)           ; 8-bit (bits 7-6 0), the start's bits 21-16, 15-8, 7-0
         ld e,a
         call okl_wd
@@ -336,7 +379,8 @@ okl7:
         ret
 
 okl_hdr:   db 000h,0F0h,000h,0FFh,000h  ; LFO/VIB, AR/D1R, DL/D2R, RC/RR, AM
-okl_sig:   db "OKI",18                  ; the signature (the phrases' count)
+okl_sig:   db "OKI",19,11h              ; the signature, with the set's number (ots: 18 up to test ROM 67, whose $4B was no voice: a cartridge that
+                                        ;   still holds that set loads again), and which phrase lies in the last place (okl_sw)
 
 okl_rr:                         ; (S1d) A = the wave part's register A (oi_ram's)
         push af

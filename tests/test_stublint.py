@@ -115,8 +115,8 @@ class StubLint(unittest.TestCase):
         (build / "conv").mkdir(parents=True, exist_ok=True)
         (build / "rom" / "mapset.inc").write_text(
             "ms_b27:     db SPR_BANK, BM27_BANK, GN27_BANK, FL27_BANK, FL28_BANK, BK27_BANK\n")
-        for d, name in (("conv", "sfx_tab.inc"), ("rom", "sfx_tabv.inc")):     # (the probe's table, the game's)
-            (build / d / name).write_text("        db SM7_BANK-SFX_BANK+0,0,0A0h,36,17,64,2,15\n")
+        row = "        db SM7_BANK-SFX_BANK+0,0,0A0h,36,17,64,2,15\n"
+        (build / "conv" / "sfx_tab.inc").write_text(row)                       # (the probe's table)
         self.assertEqual(lint(ROOT / "msx", build=build), ([], [], []))
         (build / "rom" / "mapset.inc").write_text(
             "ms_b27:     db SPR_BANK, BM27_BANK, GN27_BANK, FL27_BANK, FL28_BANK, BK27_BANK\n"
@@ -124,6 +124,9 @@ class StubLint(unittest.TestCase):
         bad, stale, _ = lint(ROOT / "msx", build=build)
         self.assertEqual(found(bad), [("mapset.inc", "(table)", "VAN27_BANK")])
         self.assertEqual(stale, [])
+        (build / "rom" / "sfx_tabv.inc").write_text(row)                       # (the game's table: its $4B is a voice, step ots)
+        bad, _, _ = lint(ROOT / "msx", build=build)
+        self.assertIn(("sfx_tabv.inc", "(table)", "SM7_BANK"), found(bad))
 
     def test_stale_entry_fails(self):
         key = ("boom.asm", "no_such_routine")

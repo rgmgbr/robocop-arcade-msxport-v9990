@@ -149,9 +149,9 @@ TABLES = {
     ("mapset.inc", "BK27_BANK"): "the same row",
     ("sfx_tab.inc", "SM7_BANK"): "effect 4Bh's row (map 7's, the high blob SM7, a stub since K5): msx/opl4/okiload.asm "
                                  "okl4 loads every effect into the OPL4 at power-on, so with a MoonSound it maps the "
-                                 "stub's bank once (pre-existing, harmless before map 7; the poison watch's one map)",
-    ("sfx_tabv.inc", "SM7_BANK"): "the same row in the game's table (bn2: tools/v9k/bn2/mkbnsfx.py; sfx_tab.inc itself is "
-                                  "the probe ROM's, msx/probe5/p5_opl.asm)",
+                                 "stub's bank once (pre-existing, harmless before map 7; the poison watch's one map). Only the "
+                                 "probe ROM reads this table (msx/probe5/p5_opl.asm): the game's own, sfx_tabv.inc, has the "
+                                 "voice since step ots (tools/v9k/ots/mkr9sfx.py)",
 }
 
 
