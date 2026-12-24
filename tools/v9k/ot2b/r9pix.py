@@ -23,9 +23,10 @@ HERE = Path(__file__).resolve().parent
 RUNS = Path(os.environ.get("OT_RUNS", Path.home() / "msxports-work/v9k/ot1_runs/mame"))
 os.environ.setdefault("OT_RUNS", str(RUNS))
 os.environ["JY_RUNS"] = str(RUNS)                               # (jycom's place of the recordings, read when it is imported)
-sys.path[:0] = [str(HERE), str(HERE.parent / "ot2"), str(HERE.parent / "ot3"), str(HERE.parent / "ot4"), str(HERE.parent / "ot1"), str(HERE.parent / "oc2b")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "ot2"), str(HERE.parent / "ot3"), str(HERE.parent / "ot4"), str(HERE.parent / "ot1"), str(HERE.parent / "ot5"), str(HERE.parent / "oc2b")]
 import r8pix  # noqa: E402
 import v9pic9  # noqa: E402
+from bosspix import Boss  # noqa: E402
 from machine import clear, enter  # noqa: E402
 
 r7pix, j4chk = r8pix.r7pix, r8pix.j4chk
@@ -51,7 +52,8 @@ class Data(r8pix.Data, v9pic9.Data):
         return super().sprites(state)
 
 
-class Check(r8pix.Check):
+class Round(r8pix.Check):
+    """the shaft, the top row, the fight's place and the run after it; who is step ot5's: Check"""
     ROUND, MAP, CAGES = 9, 7, 7
     KINDS = ("SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "ROBTOP", "MISSILE", "KID", "PRES", "TANK1", "TANK8",
              "FLAME")
@@ -260,7 +262,7 @@ class Check(r8pix.Check):
         return st, place == "shaft"
 
     def big(self, p):
-        return []                                               # (ED-209: step ot5's)
+        return []                                               # (ED-209: Boss)
 
     def births(self, p):
         r7pix.Check.births(self, p)
@@ -276,6 +278,10 @@ class Check(r8pix.Check):
     def places(self, p, objs, cam, fight):
         """round 8's rules for a turret and a dome robot under the HUD's lines; the solids of the shaft have no number in the fight (the model leaves them out)"""
         return super().places(p, objs, cam, False)
+
+
+class Check(Boss, Round):
+    """the whole round: with ED-209, his lob and missiles, the kidnapper and the president, the talk (tools/v9k/ot5/bosspix.py)"""
 
 
 def main():
@@ -334,6 +340,8 @@ def report(c, run, show=6):
     print("  parts:", dict(c.arn))
     if c.tint:
         print("  the play in a colour of the HUD's, in pictures:", dict(sorted(c.tint.items())), "; the most dots:", sorted(c.tints, key=lambda q: -q[3])[:3])
+    if getattr(c, "rob", None):
+        print("  ED-209 beside MAME's:", dict(c.rob), {k: v[:show] for k, v in c.robx.items()})
     if c.lost:
         print("  past a line's 16th sprite, in pictures:", dict(sorted(c.lost.items())))
     print("  seen:", dict(sorted(c.seen.items())))

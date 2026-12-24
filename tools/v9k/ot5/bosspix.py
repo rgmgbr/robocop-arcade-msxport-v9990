@@ -1,48 +1,36 @@
-#!/usr/bin/env python3
-"""r9boss.py PREFIX RUN... (ot5, 2026-12-24): round 9 with its last fight, the rescue and the talk against ot3's model, dot by dot: tools/v9k/ot2b/r9pix.py
-(its options, what it holds and how) and in the places it leaves for them
+"""bosspix.py (ot5, 2026-12-24): the last fight of round 9, the rescue and the talk for tools/v9k/ot2b/r9pix.py's Check, whose places (big, lob, objects, part) it fills:
 
 - ED-209 in layer A: his picture, side, gun and bob by the rules' bytes, bank 3's colours by his hit, the dying;
-- his lob with the flash of his mouth, the flash at his gun before a shell's first and third tick, the homing missiles with their launch's flash;
+- his lob with the flash of his mouth, the flash at his gun in a shell's first and third tick, the homing missiles with their launch's flash;
 - the kidnapper and the president, their place in the list behind RoboCop and before the crowd;
 - the talk: its box, and every letter that talk_type's calls so far have shown (tools/msxtalk.py sim7), until the last one takes them away.
 
-With --arcade also against MAME's own tick: ED-209's picture field by field (the list's objects are r7pix.py lists'), and each twentieth tick the
-letters against the arcade's text layer.
-
-    r9boss.py PREFIX RUN... [r9pix.py's options]        RUN: a run of ot1's, or a course: tools/v9k/ot2/r9pilot.py's, tools/v9k/ot5/fightwalk9.py's (fight...)
-
-Everything is written here anew from the rules' bytes, not taken from what the engine drew."""
+Beside MAME (r9pix.py --arcade) a recording is played with what tools/v9k/ot5/fight9.py puts right on the way; then ED-209's picture is held field by field against the one that MAME's cells
+show, and each twentieth tick the letters against the arcade's text layer. Everything is written here anew from the rules' bytes, not taken from what the engine drew."""
 import collections
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "ot2b"), str(HERE.parent / "oc5"), str(HERE.parents[1])]
-import r9pix  # noqa: E402  (first: it sets the recordings' folder)
+sys.path[:0] = [str(HERE), str(HERE.parent / "ot2"), str(HERE.parents[1])]
 import msxtalk  # noqa: E402
 from r9pilot import rules  # noqa: E402
 
-r7pix = r9pix.r7pix
 ROOT = HERE.parents[2]
 MAN_Y = 479                                                     # the two men's feet: the top floor (msx/kid27.inc K7_Y)
 
 
-class Check(r9pix.Check):
+class Boss:
     def __init__(self, prefix):
         super().__init__(prefix)
         self.F = {**self.build.g, **rules(self.build)}
-        i = msxtalk.inc7(ROOT / "build/conv/talk7.inc")
-        self.script = i[2]
-        self.eq7 = i[0]
-        self.code = None
+        self.script = msxtalk.inc7(ROOT / "build/conv/talk7.inc")[2]
         seen = [0x20, msxtalk.CURSOR]
         prog = (ROOT / "build/arcade/maincpu.bin").read_bytes()
         for _, _, _, codes, _ in msxtalk.script7(prog):
             seen += [c for k, c in enumerate(codes) if c not in seen and c not in codes[:k]]
         self.glyph7 = seen                                      # (the arcade's code of each glyph of the script)
-        self.shells, self.made, self.rob = {}, {}, collections.Counter()
-        self.robx = {}
+        self.made, self.rob, self.robx = {}, collections.Counter(), {}
 
     # --- ED-209
     def robot(self, p):
@@ -264,17 +252,4 @@ class Check(r9pix.Check):
 
     def begin(self, *a):
         super().begin(*a)
-        self.shells, self.made, self.rob, self.robx, self.mine, self.box, self.words = {}, {}, collections.Counter(), {}, [], False, []
-
-
-def report(c, run, show=6, whole=r9pix.report):
-    bad = whole(c, run, show)
-    if c.rob:
-        print("  ED-209 beside MAME's:", dict(c.rob), {k: v[:show] for k, v in c.robx.items()})
-    sys.stdout.flush()
-    return bad
-
-
-if __name__ == "__main__":
-    r9pix.Check, r9pix.report = Check, report
-    sys.exit(r9pix.main())
+        self.made, self.rob, self.robx, self.mine, self.box, self.words = {}, collections.Counter(), {}, [], False, []
