@@ -5,6 +5,8 @@ build/archive/ot3/format.md. With a build tree (BUILD, else build/) that has rou
   number a record's, no record across a bank, every record's keys in the store;
 - shared: what round 8 has too keeps its number and its dots, the palette banks 1 to 3 and the bands' runs their places; the types' rows;
 - objects: the round's own numbers stand clear of one another, each with a record; nobody's flash wears a bank that has no map;
+- men: a thug's pictures, by his suit, his gun and his frame, and the flame's by its direction cover the arcade's own dots (with the arcade's set in build/arcade): what no
+  recording shows but the rules can ask for too (ot2b: thrown by RoboCop's fist, in the air over a crate, the flame down across); thrown he keeps his suit;
 - store: the places of round 8's, nobody's rows empty, of the other rounds' pages only the three named;
 - streams: they unpack to the raw files and fit the ROM's window, 40 KB in all; the walk's patterns are round 8's to the byte;
 - layers: no name past its patterns, the top row's front whole in the copy that layer A has, the panes its only holes, each pattern on its own rows;
@@ -95,7 +97,7 @@ def robot(x, face=0, hit=0, body=1, gun=1, bob=None):
 def check_head(t, r):
     e, o, at = r.e, r.o, r.js["head_at"]
     t.assertEqual(len(r.raw), 2 * BANK)
-    t.assertEqual([e["V9_ENTAB_B"], e["V9_INDEX_B"], e["V9_STK_B"], o["N9_RECB"], o["N9_SCN"], e["V9_ETYPE"]], [252, 253, 1, 251, 5920, 2090])
+    t.assertEqual([e["V9_ENTAB_B"], e["V9_INDEX_B"], e["V9_STK_B"], o["N9_RECB"], o["N9_SCN"], e["V9_ETYPE"]], [252, 253, 1, 251, 5920, 2060])
     t.assertEqual((o["N9_REC0"], o["N9_ENT0"]), (8192 + 193, 16384 + 513))
     t.assertIn(r.raw[0x1F80:0x1F82], (bytes(2), b"MT"))                             # (tools/v9k/m2d/v9mt.py writes its MT there)
     spans = [(0, 0, at["index"], "palette and swaps"), (0, at["index"], at["index"] + 3 * len(r.news), "index"),
@@ -478,6 +480,39 @@ def check_talk(t, r):
         t.assertGreaterEqual(int(ys.min()), 32, s)                                     # under TIME and the weapon
 
 
+def check_men(t, r):
+    if not (BUILD.parent / "arcade/maincpu.bin").exists():
+        raise unittest.SkipTest("no build/arcade (make images)")
+    import numpy as np
+    import ot3_sprites as S
+    from enemy_frames import frame_set, gun
+    cells, prog = S.J.cells(), S.J.prog()
+
+    def shape(pieces):                                                                  # ((the pixels, x, y) ...): the dots that are covered
+        m = np.zeros((160, 160), bool)
+        for px, x, y in pieces:
+            m[y + 96:y + 112, x + 64:x + 80] |= px > 0
+        return m
+
+    def alike(cs, n, what):
+        his = shape((cells[c[0] % len(cells)][::-1 if c[3] else 1, ::-1 if c[2] else 1], c[4], c[5]) for c in cs)
+        t.assertTrue(his.any() and (his == shape((r.d.cell(place), ox, oy) for place, _, _, ox, oy in r.d.rec(r.d.number(n)))).all(), what)
+    walk, thrown = (1, 2, 3, 4, 6, 7, 8), (10, 11, 12)
+    for name, pal, g, at, frames in (("TANK1", 10, S.S7.TANK, lambda f: 2 * (f - 1), (*walk, 9, *thrown)), ("TANK8", 8, S.S7.TANK, lambda f: 2 * (f - 1), (*walk, *thrown)),
+                                     ("T01", 10, 1, lambda f: 6 * (f - 1) + 2, (*walk, 9, *thrown, 13, 14, 15, 16)), ("T01", 12, 1, lambda f: 6 * (f + 15) + 2, (*walk, *thrown)),
+                                     ("T01", 12, 2, lambda f: 6 * (f + 15) + 4, (*walk, *thrown, 13, 14, 15, 16))):
+        worn = {True: set(), False: set()}                                              # (the colours that he walks in, and those of his other frames)
+        for f in frames:
+            for e in (0, 1):
+                n = r.o["N9_" + name] + at(f) + e
+                alike(S.C.MK.mxc06_cells(S.C.MK.enemy_ents(prog, frame_set(prog, 1)[f - 1], bool(e), pal, gun(prog, 1, f, g)), 0, 0), n, (name, pal, g, f, e))
+                worn[f in walk] |= {(q[1], v) for q in r.d.rec(r.d.number(n)) for v in np.unique(r.d.cell(q[0])).tolist() if v}
+        t.assertLessEqual(worn[False], worn[True], (name, pal, g, "another man's suit"))
+    for way in (0, 2, 4, 6, 8):
+        for age in range(6):
+            alike(S.S7.flame_cells(way, age), r.o["N9_FLAME"] + 6 * way + age, ("the flame", way, age))
+
+
 CHECKS = {k[6:]: v for k, v in list(globals().items()) if k.startswith("check_")}
 
 
@@ -514,6 +549,7 @@ class Data9(unittest.TestCase):
         wrong = {"head": word("v9h.bin", ent(o["N9_MISSILE"]), 9000),
                  "shared": equ("W2", o["N9_W2"] + 1),
                  "objects": word("v9h.bin", ent(o["N9_PRES"]) + 20, 0xFFFF),
+                 "men": word("v9h.bin", ent(o["N9_TANK8"]) + 2 * 18, r.d.number(o["N9_TANK1"] + 18)),        # (thrown, he wears the olive man's suit)
                  "store": word("v9h.bin", BANK + 2 * 200, r.d.stk[0]),
                  "streams": word("rob9n.bin", 400, 7),
                  "layers": word("v9h.bin", o["N9M_TILE"] + 8 * int(r.raw[o["N9M_RMAP"] + 40]), 300),
