@@ -176,15 +176,16 @@ class Beam(unittest.TestCase):
         return max(r9blank.line(v) for n in out.values() for v in n)
 
     def test_the_names_fit_the_blank(self):
-        last = self.last()
-        self.assertLessEqual(last, 257)                                      # (what the budget is made for: from line 217 on 28 lines, and twelve of the V9958's interrupts amid them: v9ram8.inc)
+        # the budget is made for line 257 at the latest (from line 217 on 28 lines, and twelve of the V9958's interrupts amid them: v9ram8.inc). This course ends by 253 at the latest; with the
+        # budget twice as large by 257 or 259, as the ticks of its pictures fall: 255 tells the two apart
+        self.assertLessEqual(self.last(), 255)
 
         def more(b):                                                         # (a wrong input: the budget twice as large: msx/v9k/v9pic9.asm n9p1)
             lab = labels(PRE + ".far57.labels")
             at = lab["FAR57_BANK"] * 8192 + lab["n9p1"] - 0xA000
             self.assertEqual(b.rom[at:at + 2], bytes((0x47, 0x3E)))
             b.buf[at + 2] = 2 * b.rom[at + 2]
-        self.assertGreater(self.last(more), 257)
+        self.assertGreater(self.last(more), 255)
 
 
 # --- the picture
@@ -258,11 +259,11 @@ class Picture(unittest.TestCase):
         return patch
 
     def test_a_flash_gives_way_before_a_man_does(self):
-        c = self.course("clear", a=720, b=1460, patch=self.full())
+        c = self.course("clear", a=720, b=1800, patch=self.full())
         self.assertEqual(self.wrong(c), ([], {}))
         self.assertGreater(c.seen["his gun's flash gives way"], 2)
         self.assertEqual(c.lost["RoboCop"], 0)
-        self.assertGreater(self.wrong(self.course("clear", a=720, b=1460, patch=self.full(self.off(55, "m8_flh"))))[1].get("the table", 0), 2)
+        self.assertGreater(self.wrong(self.course("clear", a=720, b=1800, patch=self.full(self.off(55, "m8_flh"))))[1].get("the table", 0), 2)
 
     def test_who_waits_behind_his_door_is_not_drawn(self):
         c = self.course("quiet", b=60)

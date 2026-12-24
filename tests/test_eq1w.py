@@ -320,7 +320,8 @@ class Order(Built):
     """The windows' steps in their order: every routine they call is a name in a list"""
 
     def trace(self, bank, start, names, setup=(), stop=None, a=0, clock=False):
-        """START's calls, from A = a: the traps' names; a FAR30 export's by its M2X name; R#8's values as they are written; ends at the trap `stop`; clock: the V9958's
+        """START's calls, from A = a: the traps' names; a FAR30 export's by its M2X name, FAR58's two for the change of view by theirs (msx/v9k/v9winv.asm); R#8's values as
+        they are written; ends at the trap `stop`; clock: the V9958's
         VBLs go on (vbl_count one more at every reading)"""
         c, m, chip = self.cpu(bank)
         lab, got = self.far[bank], []
@@ -334,6 +335,7 @@ class Order(Built):
                 return rd(at)
             m.rd = tick
         m2x = {v: k for k, v in lab.items() if k.startswith("M2X_")}
+        view = {(lab["FAR58_BANK"], lab[k]): k for k in ("X58_ARM", "X58_OLD") if k in lab}
 
         def put(k):
             def f(z):
@@ -343,7 +345,7 @@ class Order(Built):
             return f
 
         def far(z):
-            got.append(m2x.get(z.pair("HL"), "far"))
+            got.append(view.get((z.r["A"], z.pair("HL"))) or m2x.get(z.pair("HL"), "far"))
         for k in names:
             if k != start and k in lab or k == "map8":
                 c.traps[lab.get(k, self.lab.get(k))] = put(k)
@@ -385,7 +387,8 @@ class Order(Built):
                 self.assertEqual(got, ["sc_rest"] + want + ["fl_tset"])
 
     def test_the_pen_goes_into_the_run_a_frame_before(self):
-        """black in the frame before the closing's first rows, the scene's in the frame before the switch, once that frame's own run is out"""
+        """black in the frame before the closing's first rows, the scene's in the frame before the switch, once that frame's own run is out; the switch itself is FAR34's own
+        behind the wait (round 2) and the frame routine's in rounds 4 to 9: handed over before the wait, nothing written behind it but by a map before S9_FIRST (ot5)"""
         l37 = self.far[37]
         for bank, start, names, first, a in ((34, "m2_rows", self.M2, "m2_shf", 0), (37, "s4_rows", self.S4, "s4_shf", 0)):
             with self.subTest(start):
@@ -398,8 +401,13 @@ class Order(Built):
             for life in (0, 1):
                 with self.subTest((start, life)):
                     got = self.trace(bank, start, names, [(self.far[bank]["M2V_LIFE"], life)])
-                    i = got.index(k + "rap")
-                    self.assertEqual(got[i - 3:i], ["m2_blkw" if bank == 34 else "s4_f34", k + "krst", "M2X_FRAME"])
+                    if bank == 34:
+                        i = got.index("m2_rap")
+                        self.assertEqual(got[i - 3:i], ["m2_blkw", "m2_krst", "M2X_FRAME"])
+                    else:
+                        i = got.index("X58_ARM")
+                        self.assertEqual(got[i:i + 5], ["X58_ARM", "s4_f34", "s4_krst", "M2X_FRAME", "X58_OLD"])
+                        self.assertEqual((got.count("X58_ARM"), got.count("X58_OLD"), got.count("s4_rap")), (1, 1, 0))
                     self.assertEqual("fl_ton" in got or "s4_don" in got, bool(life), "a new life's display comes on here, the round's is on")
         self.assertIn("m2_blkw", self.far[34])
         self.assertEqual(self.bin[37].count(b"\x21" + self.far[34]["m2_blkw"].to_bytes(2, "little") + b"\xCD" + l37["s4_f34"].to_bytes(2, "little")), 2)
