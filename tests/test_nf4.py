@@ -769,7 +769,7 @@ class RulesPage(unittest.TestCase):
                 code = ln.split(";")[0]
                 for m in re.finditer(r"\b(?:X(\d+)_)?(\w+)-(RS5_\w+|R4S|R4W)\b", code):
                     n = int(m[1] or own)
-                    if m[2].startswith("g8_"):                              # (round 8's own gate, msx/v9k/v9gate8.inc: tests/test_oc8.py)
+                    if m[2].startswith(("g8_", "r9_")):                     # (round 8's and 9's own gate, msx/v9k/v9gate8.inc and v9gate9.inc: tests/test_oc8.py)
                         continue
                     if m[3] == "R4W":
                         self.assertFalse(any(a <= self.lab[n][m[2]] < b for (k, _), v in self.pcs.items() if k == n for a, b in v), ln)

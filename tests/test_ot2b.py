@@ -246,12 +246,23 @@ class Picture(unittest.TestCase):
                 self.assertGreater(len(set(c.nwin)), 1)                      # (closing, black, opening: their frames)
         self.assertTrue(self.wrong(self.course("die_spike", patch=self.off(57, "n9_win"), noise=1))[0])     # (a wrong input: the windows' pens are not made black)
 
+    @staticmethod
+    def full(more=None):
+        """the crowd's gate open (step ot4's, msx/v9k/v9gate9.inc g9_ask): whoever asks comes at once, so that lines are full; MORE: a wrong input on top of it"""
+        def patch(b):
+            lab = labels(PRE + ".far51.labels")
+            at, to = lab["FAR51_BANK"] * 8192 + lab["g9_ask"] - 0xA000, lab["g5yes"] - lab["RS5_43"]
+            b.buf[at:at + 3] = bytes((0xC3, to & 255, to >> 8))
+            if more:
+                more(b)
+        return patch
+
     def test_a_flash_gives_way_before_a_man_does(self):
-        c = self.course("clear", a=720, b=1460)
+        c = self.course("clear", a=720, b=1460, patch=self.full())
         self.assertEqual(self.wrong(c), ([], {}))
         self.assertGreater(c.seen["his gun's flash gives way"], 2)
         self.assertEqual(c.lost["RoboCop"], 0)
-        self.assertGreater(self.wrong(self.course("clear", a=720, b=1460, patch=self.off(55, "m8_flh")))[1].get("the table", 0), 2)
+        self.assertGreater(self.wrong(self.course("clear", a=720, b=1460, patch=self.full(self.off(55, "m8_flh"))))[1].get("the table", 0), 2)
 
     def test_who_waits_behind_his_door_is_not_drawn(self):
         c = self.course("quiet", b=60)
