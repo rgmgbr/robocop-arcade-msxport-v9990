@@ -37,7 +37,7 @@ from test_jy3 import BANK, asm, equates, swaps  # noqa: E402
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build") / "v9k"
 G3, G4, G7, G8, G9 = BUILD / "game3", BUILD / "game4", BUILD / "r7", BUILD / "r8", BUILD / "r9"
 SHARED8 = ("ROBO3", "BLAST", "SPARK", "MARK", "BAR", "W2", "W3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOB", "LOBF", "EDFL", "TURTOP", "ROBTOP")
-OWN = {"T01": 192, "T02": 96, "SOL": 16, "MISSILE": 32, "KID": 42, "PRES": 36, "TANK1": 32, "TANK8": 32, "FLAME": 54, "CAGE": 1}
+OWN = {"T01": 192, "T02": 96, "SOL": 16, "MISSILE": 32, "KID": 42, "PRES": 36, "TANK1": 24, "TANK8": 24, "FLAME": 54, "CAGE": 1}
 TYPES = {0x01: 0xD1, 0x02: 0xD1, 0x0E: 0x80, 0x1D: 0xA1, 0x27: 0xA0, 0x28: 0x80}         # on, and how their flash is made
 WINDOW = 16384                                  # a stream's most: the ROM's window
 # where the arcade has them (ot1's arcade.md): the beams' and the spike's places; the robot's in the fight, its y
@@ -96,7 +96,7 @@ def check_head(t, r):
     e, o, at = r.e, r.o, r.js["head_at"]
     t.assertEqual(len(r.raw), 2 * BANK)
     t.assertEqual([e["V9_ENTAB_B"], e["V9_INDEX_B"], e["V9_STK_B"], o["N9_RECB"], o["N9_SCN"], e["V9_ETYPE"]], [252, 253, 1, 251, 5920, 2090])
-    t.assertEqual((o["N9_REC0"], o["N9_ENT0"]), (8192 + 193, 16384 + 512))
+    t.assertEqual((o["N9_REC0"], o["N9_ENT0"]), (8192 + 193, 16384 + 513))
     t.assertIn(r.raw[0x1F80:0x1F82], (bytes(2), b"MT"))                             # (tools/v9k/m2d/v9mt.py writes its MT there)
     spans = [(0, 0, at["index"], "palette and swaps"), (0, at["index"], at["index"] + 3 * len(r.news), "index"),
              (0, at["entries"], at["entries"] + 2 * r.js["new_entries"], "entries"), (0, e["V9_ETYPE"], e["V9_ETYPE"] + 256, "types"),

@@ -69,9 +69,9 @@ def main(argv):
     # --- the equates and the maps' places in the head's first bank
     eq9, tab9 = tables(r9 / "v9k9.inc")
     N = {m.group(1): v9mt.num(m.group(2)) for m in (re.match(r"^(N9\w+):\s*equ\s+(\S+)", ln) for ln in eq9) if m}
-    assert (N["N9M_SMAP"], N["N9M_RMAP"], N["N9M_CMAP"], N["N9M_PMAP"], N["N9M_TILE"], N["N9_TILES"]) == (2352, 3888, 4336, 4496, 4720, 232), "the maps moved"
+    assert N["N9M_SMAP"] % 16 == 0 and [N["N9M_" + k] - N["N9M_SMAP"] for k in ("RMAP", "CMAP", "PMAP", "TILE")] + [N["N9_TILES"]] == [1536, 1984, 2144, 2368, 232], "the maps' order"
     assert (N["N9_SROWS"], N["N9_SROW0"], N["N9_CITYROW"], N["N9_CITYCOL"], N["N9_PICROW"], N["N9_SCOLS"]) == (192, 32, 40, 32, 0, 32), "the names' places moved"
-    assert (N["N9_SCN"], N["N9_RECB"]) == (E["_SCN"][1], E["_RECB"]) and N["N9_REC0"] == 8385 and N["N9_ENT0"] == 16896, "the head's numbers"
+    assert (N["N9_SCN"], N["N9_RECB"]) == (E["_SCN"][1], E["_RECB"]) and N["N9_REC0"] == 8385 and N["N9_ENT0"] == 16897, "the head's numbers"
 
     # --- the streams, none longer than the ROM's rooms (4 KB; one of 5): the talk's patterns go behind the scenery's first ones, the pod's behind its others,
     # and the second page of cells and the pod come in two

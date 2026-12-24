@@ -29,13 +29,16 @@ import om3_bank0 as B7  # noqa: E402
 
 J, V, RC = C.J, C.V, C.RC
 BK2 = C.BANK // 2
-IDX0, ENT_AT = 193, 1024                        # in the first new bank: the first index entry's number (3 bytes each: they begin behind the palette and the
+IDX0, ENT_AT = 193, 1026                        # in the first new bank: the first index entry's number (3 bytes each: they begin behind the palette and the
 #                                                 swaps' runs, at 579), the new entries' place
 REC0, NEW_AT = C.BANK + IDX0, 4 * BK2 + ENT_AT // 2                              # the first new record's number, the first new entry's
-TABLES = (("T01", 192), ("T02", 96), ("SOL", 16), ("MISSILE", 32), ("KID", 42), ("PRES", 36), ("TANK1", 32), ("TANK8", 32), ("FLAME", 54), ("CAGE", 1))
+TABLES = (("T01", 192), ("T02", 96), ("SOL", 16), ("MISSILE", 32), ("KID", 42), ("PRES", 36), ("TANK1", 24), ("TANK8", 24), ("FLAME", 54), ("CAGE", 1))
 NF1, NF2 = 16, 4                                # the frames of $01's and $02's rows of ETYPE
-TANK_F = (1, 2, 3, 4, 6, 7, 8)                  # the frames that a thug with a gun or a tank shows (5 and 9 never come; 10-12 are the gunless ones'
-BLUE_F = TANK_F + (13, 14, 15, 16)              # that drop from above, all olive; 13-16 the ones that stand and wait)
+TANK_F = (1, 2, 3, 4, 6, 7, 8)                  # the frames that a thug with a gun or a tank shows (5 never comes; 9, in the air over a crate, only to the one of
+#                                                 the sixth floor, olive with a tank: nobody else has a crate on his way)
+THROWN = (10, 11, 12)                           # the flight of a man whom RoboCop's fist has hit: without his gun, in the suit that he wears (in ot1's runs only
+#                                                 olive ones are hit; the other rounds' recordings show the blue one and palette 8's keep theirs)
+BLUE_F = TANK_F + THROWN + (13, 14, 15, 16)     # (13-16: the ones that stand and wait)
 FLAME_D = (0, 2, 4, 6, 8)                       # the flame's directions by the man's aim (his frames 5 to 8): level, down and, which no recording shows, down across
 #                                                 (he aims so at a RoboCop between the two: msx/obj01.asm o1_aim)
 NO_SOLID = (5, 6, 10, 11, 12, 13, 14, 15)       # the types of solid that round 9 does not have (it has $0, $1, $4, the crates $7, $8, $9 and what is in them: $1, $2, $3;
@@ -244,6 +247,9 @@ def build(m=None, bk=None):
         for face in (0, 1):
             for name, p in (("TANK1", 10), ("TANK8", 8)):
                 later(name, 2 * (f - 1) + face, tank_cells(f, face, p), lambda c: [S4.pal_row(c[0] % n, c[1])])
+    for f in THROWN:
+        for face in (0, 1):
+            later("TANK8", 2 * (f - 1) + face, tank_cells(f, face, 8), lambda c: [S4.pal_row(c[0] % n, c[1])])
     for d in FLAME_D:
         for age in range(6):
             later("FLAME", 6 * d + age, S7.flame_cells(d, age), lambda c: [S8.ROW_FIRE if c[1] == 4 else S4.pal_row(c[0] % n, c[1])])
@@ -274,7 +280,7 @@ def build(m=None, bk=None):
         bk.named[name][i] = add(out)
     for name in ("TANK1", "TANK8"):                                 # (a frame that never comes shows the one before it)
         tab = bk.named[name]
-        for i in range(2, 32):
+        for i in range(2, len(tab)):
             tab[i] = tab[i] if tab[i] is not None else tab[i - 2]
     for name, nf in (("KID", KID_F), ("PRES", PRES_F)):             # ETYPE's form: every kind alike; a facing that never comes shows the other one
         tab = bk.named[name]
@@ -282,27 +288,30 @@ def build(m=None, bk=None):
             two = [tab[6 * f], tab[6 * f + 1]]
             two = [q if q is not None else two[1 - k] for k, q in enumerate(two)]
             tab[6 * f:6 * f + 6] = two * 3
-    # $01: set 0 olive, round 8's records; set 1 the blue suit, round 4's; $02 (frames 3 and 4): round 8's, but for set 1, round 4's. What never comes
-    # shows the frame before it, or the kind that comes
+    # $01: set 0 olive, round 8's records; set 1 the blue suit, round 4's; $02 (a shot man who falls: frames 3 and 4 alone): round 8's, but for set 1, round
+    # 4's. What never comes shows a frame like it, or the kind that comes: the olive ones have the gun 1 or a tank, the blue ones 1 or 2 (their records at $10708)
     rec4 = lambda i: None if m4.ent[i] == 0xFFFF else m4.rec(m4.ent[i])                                                 # noqa: E731
     t1, t2 = bk.named["T01"], bk.named["T02"]
     for f in range(1, NF1 + 1):
-        g = f - 1 if f in (5, 9) else f
         for e in (0, 1):
             for k in range(3):
-                t1[6 * (f - 1) + 2 * k + e] = old1["tab"][6 * (g - 1) + 2 * (0 if g in (10, 11, 12) else min(k, 1)) + e]
+                g = 4 if f == 5 else f
+                t1[6 * (f - 1) + 2 * k + e] = old1["tab"][6 * (g - 1) + 2 * (g not in (9, *THROWN)) + e]
+                g = 2 if g == 9 else g
                 if g in BLUE_F:
                     t1[6 * (NF1 + f - 1) + 2 * k + e] = add(rec4(old1["at"] + 6 * (old1["nf"] + g - 1) + 2 * max(k, 1) + e))
-                else:                                               # (the ones that drop from above are olive)
+                else:
                     t1[6 * (NF1 + f - 1) + 2 * k + e] = t1[6 * (f - 1) + 2 * k + e]
+    for f in (9, *THROWN):                                          # (without the tank)
+        bk.named["TANK1"][2 * (f - 1):2 * f] = t1[6 * (f - 1):6 * (f - 1) + 2]
     for p in range(4):
         for f in range(1, NF2 + 1):
             for i in range(6):
-                k = 6 * (old2["nf"] * p + f - 1) + i
+                k = 6 * (old2["nf"] * p + max(f, 3) - 1) + i
                 if p == 1:
                     t2[6 * (NF2 * p + f - 1) + i] = add(rec4(old2["at"] + 6 * (old2["nf"] * p + max(f, 3) - 1) + i % 2))
                 else:
-                    t2[6 * (NF2 * p + f - 1) + i] = old2["tab"][k] if p != 2 else old2["tab"][6 * (f - 1) + i]
+                    t2[6 * (NF2 * p + f - 1) + i] = old2["tab"][k] if p != 2 else old2["tab"][6 * (max(f, 3) - 1) + i]
     # the solids: round 8's by type; $4 is this round's; the types that never come show nothing
     bk.named["SOL"][:] = [None if i in NO_SOLID else sol8[i] for i in range(16)]
     bk.named["SOL"][4] = add(still_solid(bk, 4))

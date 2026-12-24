@@ -1072,8 +1072,8 @@ m7_tnk: ld a,(ix+en_frame-en_on)
         add a,a
         ld c,a
         if V9R9
-        ld hl,N9_TANK1          ; in olive, or in palette 8's suit
-        ld b,2*16
+        ld hl,N9_TANK1          ; in olive, or in palette 8's suit; from frame 9 on (in the air, thrown) without the tank
+        ld b,2*12
         ld a,(ix+en_pal-en_on)
         cp 8
         jr nz,m7t1
@@ -1327,11 +1327,7 @@ h8_om8: ld b,a
 h9o1:   ld a,(ix+en_act-en_on)  ; (ot2b) a thug who waits behind his door ($01's action FFh) is not drawn: the rules say so with his first tick, which the
         inc a                   ; round's opening holds back for a second (MAME: 5,734 of 5,734 ticks unseen)
         jr z,h9o2
-        ld a,(ix+en_frame-en_on)
-        cp 10                   ; one with the flamethrower has records of his own, but flying dead (10 to 12) he is the gunless man
-        ld a,b
-        jp nc,X31_m2_om8
-        ld a,(ix+en_f1e-en_on)
+        ld a,(ix+en_f1e-en_on)  ; one with the flamethrower has records of his own
         cp 6
         ld a,b
         jp nz,X31_m2_om8

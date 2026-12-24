@@ -68,6 +68,17 @@ class Check(r8pix.Check):
         self.fixed_at = r8pix.fixed_records(rom, 7)
         self.S, self.R, self.N9 = self.build.far(54), self.build.far(55), self.build.far(57)      # (page 0's places; the rules'; the layers')
         self.pens = {0: self.N9["M9_PENR"], 1: self.N9["M8_PENW"], 3: self.N9["M8_PENF"]}
+        self.stand = self.stand_ins()
+
+    def stand_ins(self):
+        """the numbers of the men's tables that hold another picture, since the one meant never comes (tools/v9k/ot3/ot3_sprites.py build): one that comes all the same is a fault"""
+        a, b, t8, t1 = (self.o["N9_" + k] for k in ("T01", "T02", "TANK8", "TANK1"))
+        out = {b + 6 * (4 * s + f) + i for s in range(4) for f in (0, 1) for i in range(6)} | {t8 + 8, t8 + 9, t8 + 16, t8 + 17, t1 + 8, t1 + 9}
+        for f in range(1, 17):
+            for k in range(3):
+                olive, blue = f in (9, 10, 11, 12) or f != 5 and k == 1, f not in (5, 9) and (k or f in (10, 11, 12))
+                out |= {a + 6 * (16 * s + f - 1) + 2 * k + e for s, there in ((0, olive), (1, blue)) if not there for e in (0, 1)}
+        return out
 
     @staticmethod
     def courses():
@@ -139,12 +150,15 @@ class Check(r8pix.Check):
         out = super().objects(p)
         a, b = self.groups[1]
         self.beh[a:b] = [True] * (b - a)
+        for q in out:
+            if not isinstance(q[0], str) and q[0] in self.stand:
+                self.bad("a picture in another's place", p, f"{q}")
         return out
 
     def man(self, p, a, out):
-        """the thug $01 with a tank on his back (gun kind 5) has pictures of his own, in his olive or in palette 8's suit, but for his flight in death (frames 10 to 12)"""
+        """the thug $01 with a tank on his back (gun kind 5) has pictures of his own, in his olive or in palette 8's suit: frames 1 to 12, the last four without the tank"""
         E = self.en
-        if p.b(a + E["type"]) == 1 and p.b(a + E["f1e"]) == TANK and p.b(a + E["frame"]) < 10:
+        if p.b(a + E["type"]) == 1 and p.b(a + E["f1e"]) == TANK:
             g, suit = int(p.b(a + E["flash"]) != 0), "TANK8" if self.suit(p, a) else "TANK1"
             self.seen[f"{suit}{' green' if g else ''}"] += 1
             out.append([self.o["N9_" + suit] + 2 * (p.b(a + E["frame"]) - 1) + (p.b(a + E["face"]) & 1), p.w(a + E["x"]), p.w(a + E["y"]), g])
