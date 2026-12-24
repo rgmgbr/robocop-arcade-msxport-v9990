@@ -78,7 +78,7 @@ class Way(Course9):
             return [self.fight, self.rescue]
         if mode == "chance":
             return [self.melee(600), self.fight, self.beside(200), self.rescue]
-        return [self.killed] + ([self.on, self.fight, self.rescue] if mode == "live" else [])
+        return [self.killed] + ([self.on, self.to_boss("punch"), self.fight, self.rescue] if mode == "live" else [])       # (a life may be lost before the boss point)
 
     def some(self, long):
         """the fight and the rescue, LONG ticks of them"""
