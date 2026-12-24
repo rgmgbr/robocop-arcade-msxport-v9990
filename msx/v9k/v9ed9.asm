@@ -454,11 +454,25 @@ e5q2:   ld a,b
         pop bc
         push ix
         push bc
+        call e5_quiet
         call eb_fire
         pop bc
         pop ix
         ld a,(ix+0)
         cp c
+        ret
+
+e5_quiet:                       ; (ots) In the arcade its shells $28 and its lob $14 sound beside its stomp $20, each on a voice of its own. Here the stomp had the one slot of the
+        push af                 ; effects from one stomp to the next, and its guns were mute (5 of 82 shells heard, no lob). Its loud part is its first 0.27 s: with under
+        ld a,(pcm_s+16)         ; 2C00h of its 341Ah samples left it keeps nobody out, and the shot asked for now takes the slot as any newer sound does (round 7's and round 8's
+        cp 020h                 ; bosses stop theirs: msx/boss5.asm b5s4, msx/boss6l.asm b6s4; a stop here could end a missile's launch asked for in the same tick)
+        jr nz,e5qx              ; (msx/sound.asm PS_CMD, the slot's last command; PS_LEFT's high byte; PS_PRI, as msx/v9k/v9boss8.asm b6_clr writes it. Every register kept)
+        ld a,(pcm_s+6)
+        cp 02Ch
+        jr nc,e5qx
+        xor a
+        ld (pcm_s+14),a
+e5qx:   pop af
         ret
 
 e5_stomp:                       ; ($BC80) a stride onto frame 1 or 5: 24 ticks' stop; at 3 left, a missile or a lob
