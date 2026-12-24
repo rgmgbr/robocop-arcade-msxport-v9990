@@ -137,6 +137,7 @@ HARNESS = """
 LDT_P1: equ 5
 LDT_WIN: equ 4080h
 LDT_CUT: equ CUT
+V9R9:   equ ROUND9
 sh_8:   equ 0F000h
 yields: equ 0F010h
 table:  equ 0E000h
@@ -213,11 +214,11 @@ class Machine:
         return self.ram[0x3010] | self.ram[0x3011] << 8
 
 
-def assemble(text, cut=0):
-    """(the code, {label: value}) of the harness with this v9tail.asm, its copies in pieces of at most CUT bytes (0: whole)"""
+def assemble(text, cut=0, r9=0):
+    """(the code, {label: value}) of the harness with this v9tail.asm, its copies in pieces of at most CUT bytes (0: whole); R9: round 9's copy of it (ot2b)"""
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "v9tail.asm").write_text(text)
-        (Path(d) / "h.asm").write_text(HARNESS.replace("equ CUT", f"equ {cut}"))
+        (Path(d) / "h.asm").write_text(HARNESS.replace("equ CUT", f"equ {cut}").replace("equ ROUND9", f"equ {r9}"))
         r = subprocess.run(["z80asm", "-L", "-o", "h.bin", "h.asm"], capture_output=True, text=True, cwd=d)
         if r.returncode:
             raise ValueError(r.stderr)
@@ -242,9 +243,9 @@ class Loader(unittest.TestCase):
     """msx/v9k/v9tail.asm"""
     TEXT = (ROOT / "msx/v9k/v9tail.asm").read_text()
 
-    def streams(self, text, jobs, others=(), cut=0):
-        """jobs: (the packed stream, its first byte's place in the tails' space); they must not overlap. What each gives"""
-        code, labels = assemble(text, cut)
+    def streams(self, text, jobs, others=(), cut=0, r9=0, behind=()):
+        """jobs: (the packed stream, its first byte's place in the tails' space); they must not overlap. What each gives. BEHIND: the jobs (round 9's copy) that go on where the one before ended"""
+        code, labels = assemble(text, cut, r9)
         banks, allowed, entries = {}, set(), []
         for k, (z, pos) in enumerate(jobs):
             bank, off = 64 + pos // 2048, 0x1800 + pos % 2048
@@ -252,7 +253,7 @@ class Loader(unittest.TestCase):
                 b, o = divmod(p, BANK)
                 banks.setdefault(b, bytearray(b"\xEE" * BANK))[o:o + n] = z[i:i + n]
                 allowed |= {(b, o + j) for j in range(n)}
-            entries.append((10 + k, bank, 0x8000 + off))
+            entries.append((entries[-1][0] | 0x80 if k in behind else 10 + k, bank, 0x8000 + off))
         for k, (z, bank, off) in enumerate(others):                            # a whole bank's or another's end
             banks.setdefault(bank, bytearray(b"\xEE" * BANK))[off:off + len(z)] = z
             allowed |= {(bank, off + j) for j in range(len(z))}
@@ -261,7 +262,7 @@ class Loader(unittest.TestCase):
         yields = m.run(entries)
         self.assertGreater(yields, len(entries))
         self.most = m.most
-        return [bytes(m.segs[s]) for s, _, _ in entries]
+        return [bytes(m.segs[s & 0x7F]) for s, _, _ in entries]
 
     def same(self, got, data):
         self.assertTrue(got[0x80:0x80 + len(data)] == data and not any(got[:0x80]) and not any(got[0x80 + len(data):]))
@@ -272,6 +273,25 @@ class Loader(unittest.TestCase):
         for cut in range(1, len(z) + 1):                                     # cut bytes in bank 64, the others from bank 65's 9800h on
             with self.subTest(cut=cut):
                 self.same(self.streams(self.TEXT, [(z, 2048 - cut)])[0], data)
+                if cut % 16 == 0:
+                    self.same(self.streams(self.TEXT, [(z, 2048 - cut)], r9=1)[0], data)
+
+    def test_one_behind_another(self):
+        """(ot2b) round 9's copy: a segment + 80h goes on where the stream before it ended, as often as it is asked for; the next one without it begins at the window again"""
+        rnd = random.Random(10)
+        a, b, c, d = mixed(rnd, 900), rnd.randbytes(1), mixed(rnd, 2500), mixed(rnd, 400)
+        zs = [zx0.pack(v) for v in (a, b, c, d)]
+        jobs = [(z, 1500 + sum(map(len, zs[:k]))) for k, z in enumerate(zs)]
+        for cut in (0, 64):
+            got = self.streams(self.TEXT, jobs, cut=cut, r9=1, behind=(1, 2))
+            for g, want in zip(got, (a + b + c,) * 3 + (d,)):
+                self.same(g, want)
+        for was, now in (("bit 7,b", "bit 6,b"), ("and 7Fh", "and 0FFh"), ("ld (ldt_o+1),de", "ld (ldt_o+1),hl")):
+            self.assertEqual(self.TEXT.count(was), 1, was)
+            with self.subTest(was=was), self.assertRaises((ValueError, AssertionError, KeyError)):
+                self.same(self.streams(self.TEXT.replace(was, now), jobs, r9=1, behind=(1, 2))[0], a + b + c)
+        with self.assertRaises((ValueError, AssertionError)):               # (the other rounds' copy knows no such thing)
+            self.same(self.streams(self.TEXT, jobs, behind=(1, 2))[0], a + b + c)
 
     def test_long_streams_and_the_other_places(self):
         rnd = random.Random(7)
@@ -322,6 +342,7 @@ class Loader(unittest.TestCase):
         self.assertEqual(labels["ldt_end"] - labels["ldt_tab"], 173)          # (round 4's ldm1 and ldz: 115)
         _, labels = assemble(self.TEXT, 64)
         self.assertEqual(labels["ldt_end"] - labels["ldt_tab"], 202)
+        self.assertEqual([lab["ldt_end"] - lab["ldt_tab"] for lab in (assemble(self.TEXT, cut, 1)[1] for cut in (0, 64))], [187, 216])      # (round 9's: ot2b)
 
 
 class Makefile(unittest.TestCase):
