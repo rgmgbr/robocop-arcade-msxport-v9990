@@ -31,6 +31,8 @@ from r8pilot import Course8  # noqa: E402
 TYPES = {0x01, 0x02, 0x0F, 0x1C, 0x1D, 0x2B, 0x2A, 0x2C}
 FAR, KEEP, SLIP, RUN = [False], [False], [True], [""]
 PH = [1]                                                                    # (the phase of $FF800A at a run's first tick: the same in all of them)
+ROUND, READER = [8, 6], [None]                                              # (ot4) the player's round and the code's map, who reads the RAM (None: Course8): tools/v9k/ot4/r9cmp.py's differ
+TIMEUP = [False]                                                            # (ot4) the death is by TIME: the clock at 0:00 kills him, not the hit
 
 
 def slips(run):
@@ -84,7 +86,7 @@ def fighters(b):
     """{the number of a fixed fighter's record on this map: (its type, x, y)} (msx/fighters.inc ff_tab, FAR28)"""
     f, at = b.far(28), b.g["FAR28_BANK"] * 0x2000 - 0xA000
     w = lambda a: b.rom[at + a] | b.rom[at + a + 1] << 8
-    t = w(f["ff_tab"] + 2 * (6 - 2))
+    t = w(f["ff_tab"] + 2 * (ROUND[1] - 2))
     return {i: (b.rom[at + t + 1 + 13 * i], w(t + 3 + 13 * i), w(t + 5 + 13 * i)) for i in range(b.rom[at + t])}
 
 
@@ -127,10 +129,10 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     lg.N = {}
     m = Machine(b, opl, noise=noise)
     m.run(until=8.0)
-    enter(m, 8)
-    c = Course8(m, "idle", fill=False)
+    enter(m, ROUND[0])
+    c = (READER[0] or Course8)(m, "idle", fill=False)
     m.stop_at("tk_go")
-    n, last, score, hu = 0, max(tr) if until is None else until, 0, 0
+    n, last, score, hu, seen = 0, max(tr) if until is None else until, 0, 0, (-1, 0.0)
     m.stop_at("sfx", fn=lambda q: lg.Z.append((n + 1, q.L.m_get(q.m, 9))))      # (asked in the tick that runs: n's successor)
     end, new = death(tr) if die else (None, None)
     end, new = end or last + 9, new or last + 9
@@ -157,9 +159,13 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
             if m.run(12.0) is None:
                 lg.end = f"no tick for 12 s after tick {n}: flow {m.peek('flow')}, map {m.peek('st_map')}"
                 break
-            if m.peek("st_map") != 6:
+            if m.peek("st_map") != ROUND[1]:
                 lg.end = f"map {m.peek('st_map')} at tick {n}"
                 break
+            now = m.peek("cr_tk"), m.t                                      # (an interrupt that comes at tk_go itself returns there: the same tick's second stop, once in some thousands. Counted
+            if n > 3 and now[0] == seen[0] and now[1] - seen[1] < 0.012:    # as a tick, it gave him the recording's keys a tick late from there on: n8q's fight on c8936ca4)
+                continue
+            seen = now
             n += 1
             for hp, had, row, flew in held:                                 # (no turn in this tick: as it was before it; a shot of his that has met them in it flies on,
                 if cell(hp) != had:                                         # to where MAME has it)
@@ -179,8 +185,10 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
             if hu == 8 or hu > was:
                 lg.I[n] = hu
             if not end <= n < new:
-                m.poke("r_energy", 1 if n == end - 1 else m.peek("r_emax"))
-                m.poke("t_min", 4)
+                m.poke("r_energy", 1 if n == end - 1 and not TIMEUP[0] else m.peek("r_emax"))
+                m.poke("t_min", 0 if n == end - 1 and TIMEUP[0] else 4)
+                if n == end - 1 and TIMEUP[0]:
+                    m.poke("t_sec", 0)
             if not gate:
                 m.poke("W8_OFF", 1)
             if poke:
@@ -200,6 +208,9 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                     lg.Q.append(f"weapon {q['wp']} with {q['ammo']} shots at tick {n}")
                     m.poke("wp_cur", q["wp"])
                     m.poke("wp_ammo", int(q["ammo"], 16))
+                elif ROUND[0] == 9 and p["wp"] and not q["wp"] and m.peek("wp_cur"):     # (ot4: the pilot took it from him, n9t 2512)
+                    lg.Q.append(f"no weapon at tick {n}")
+                    m.poke("wp_cur", 0)
                 for k, t in enumerate((0x2A, 0x2C)):                        # (the runs that end the fight: the pilot has set a robot's energy)
                     e0, e1 = energies(p, t), energies(q, t)
                     if c.robots and e0 and e1 and e0[0] - e1[0] > 12:

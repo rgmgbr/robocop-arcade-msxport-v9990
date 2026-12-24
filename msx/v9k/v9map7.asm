@@ -234,6 +234,8 @@ r7_pt:  db R4_BSEG, R9_S0_N/1024, 4             ; from line 1024 of layer A's ha
         dw 0, R4_WIN
         db R4_BSEG, R9_TLK_N/1024, 2
         dw 32*(N9_TALK-N9_AROW), R4_WIN+R9_S0_N
+        db R4_FSEG0, R9_CAG_N/1024, 2           ; the lifts' cages'
+        dw 32*(N9_CAGEP-N9_AROW), R4_WIN+V8_WLK_N+V8_RB2_N
         db R4_FSEG0, V8_WLK_N/1024, 0
         dw 0, R4_WIN
         db R4_ASEG0, V8_RB0_N/1024, 0
@@ -247,7 +249,7 @@ r7_pt:  db R4_BSEG, R9_S0_N/1024, 4             ; from line 1024 of layer A's ha
         db R4_CSEG0, R9_POD_N/1024, 1
         dw 32*(N9_RB0+N9_PODN+1+N9_RSKIP-2048), R4_WIN+R9_S1_N
         db 0
-        if (32*(N9_RB0+N9_PODN+1+N9_RSKIP-2048) != 0E800h) | (N9_AROW != 4096) | (32*N9_AROWN != 8192) | (32*N9_SPATS > R9_S0_N+R9_S1_N) | (N9_TALK-N9_AROW < N9_AROWN)
+        if (32*(N9_RB0+N9_PODN+1+N9_RSKIP-2048) != 0E800h) | (N9_AROW != 4096) | (32*N9_AROWN != 8192) | (32*N9_SPATS > R9_S0_N+R9_S1_N) | (N9_TALK-N9_AROW < N9_AROWN) | (N9_CAGEP-N9_TALK < R9_TLK_N/32) | (32*N9_CAGEPN > R9_CAG_N)
         error "msx/v9k/v9map7.asm: round 9's patterns are not where r7_pt takes them"
         endif
         else
@@ -333,37 +335,10 @@ r4d9:   pop af
         ret
 
 r4_end:                         ; (FAR34's fl_go: the clear's text over, the display black; page 0 on its RAM, IM 2)
-        if V9R9                 ; (ot2) round 9's: from FAR37's s4_e9, its last picture on the screen, the interrupts and the tune ($39) on. The arcade's ending
-        di                      ; begins on that picture (its fade: step ote). Until it is here: black, and the game ends as it did after round 8
-        ld a,8
-        out (V9_SEL),a
-        ld a,2
-        out (V9_REG),a
-        ld a,15
-        out (V9_SEL),a
-        xor a
-        out (V9_REG),a
-        ld (v9_r15),a
-        ei
-        ld hl,X34_fl_v9fr       ; a whole frame of it before the bands' interrupts go off (docs/HW_V9990.md rule 15)
-        call r4_f34
-        di
-        call r4_off
-        ld a,2
-        ld (V9_HOLD),a
-        ei
-        ld c,4                  ; layer A in bank 0, whosever it was (msx/v9k/v9pic9.asm n9_win)
-        ld hl,m8_win53
-        ld a,FAR57_BANK
-        call fx_far
-        di                      ; page 0 on the renderer's own segment (FAR37's s4_seg8)
-        ld a,R4_RSEG
-        out (0FCh),a
-        xor a
-        ld (v9_ready),a
-        ei
-        ld a,MQ_STOP
-        ld (mus_q),a
+        if V9R9                 ; (ot2) round 9's: from FAR37's s4_e9, its last picture on the screen, the interrupts and the tune ($39) on: the arcade's ending
+        ld hl,FAR_AT            ; begins on it (ote: msx/v9k/v9end.asm end_go; never back)
+        ld a,FAR56_BANK
+        jp far_go
         else
         ld a,MQ_STOP            ; the arcade's $01 as the texts' black begins (round 4's: jy9)
         ld (mus_q),a
@@ -379,20 +354,6 @@ r4_end:                         ; (FAR34's fl_go: the clear's text over, the dis
         endif
         jp far_go
         ds 23, 0                ; (the build's end stood here: what these rounds run of their banks stays at its place)
-        else
-        di                      ; the game ends here in this build
-        call r4_off
-        xor a                   ; no map's set is loaded for the next game: map 1's whole (msx/v9k/v9rset.asm v9_mapset)
-        ld (v9_map),a
-        ld (v9_stmap),a
-        ld a,2
-        ld (V9_HOLD),a
-        ei                      ; (the sound meanwhile)
-        ld hl,X34_m2_vpon       ; the front's lasting views, which the play overwrote
-        call r4_f34
-        ld hl,X34_m2_rec        ; the record's name entry or the front (never back)
-        ld a,FAR34_BANK
-        jp far_go
         endif
 
 r4_set:                         ; (FAR30's mp_stm, page 0 on the renderer's RAM, map 5's sites written) map 5's page 0: the

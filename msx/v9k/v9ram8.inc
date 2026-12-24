@@ -7,7 +7,11 @@
 ;   20B0h-2121h M4_HR, the quick HUD's loops; 2122h-212Fh M7_R3, msx/v9k/v9mach7.asm's count over 16;
 M8_R1:     equ M7_R3E           ;   2130h-2223h (244 B): msx/v9k/v9pic8.asm's code in page 0
 M8_R1E:    equ M8_R1+244
+        if V9R9
+M8_NQ:     equ M8_R1E+7         ;   222Bh-243Fh (533 B): the names that wait for the blank (below), behind m9_cs
+        else
 M8_NQ:     equ M8_R1E           ;   2224h-243Fh (540 B): the names that wait for the blank (below)
+        endif
 M8_NQE:    equ KEYMAP+P4_KA2
 M8_B3:     equ KEYMAP+P4_KB2    ;   2530h-255Ch (45 B): bank 3's fifteen colours for the picture that changes them, ready in RAM
 M8_W:      equ M8_B3+48         ;   2560h-25AFh (80 B): msx/v9k/v9pic8.asm's bytes, 0 at a round's start
@@ -43,6 +47,9 @@ m9_bk:     equ M8_W+74          ; layer A's palette bank in the picture that is 
 m9_ow:     equ M8_W+75          ; whose bank 3 is in it: 0 the crowd's, 1 the two men's, 2 ED-209's, 3 ED-209's in a hit
 m9_t0:     equ M8_W+76          ; the tick (cr_tk) of the fight's first picture
 m9_hit:    equ M8_W+77          ; not 0: ED-209 is shown in a hit (step ot5: msx/v9k/v9boss9.asm m8_rob writes it with every picture)
+m9_cg:     equ M8_W+78          ; (n9_cg's own) how far from the window a cage counts as on it
+m9_cm:     equ M8_W+79          ; the lifts whose cages stand in layer A, a bit each (the first one's is bit 0),
+m9_cs:     equ M8_R1E           ;   and where, seven bytes: the lift's y / 2, its low 8 bits (the ring of 64 rows of names is 512 dots)
         endif
 m8_pw:     equ M8_W+49          ; (oc7) 1: layer A has POWER in the picture that is made (msx/v9k/v9hud8.asm); 2: none has been made since the set-up
 m8_tt:     equ M8_W+50          ; the ticks of those hits (cr_tk), by slot: M8_TT bytes behind m8_ts, in its page

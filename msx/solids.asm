@@ -798,6 +798,8 @@ sbr_k2: call sd_pts
         adc a,0
         cp 3
         jr z,sbr_k3
+        dec d                   ; (ot4) nor for map 7's one bar, y 01CFh (all eleven of MAME's runs that break it)
+        jr z,sbr_k3
         ld a,l                  ; (msx/ram2.asm x4_exs: HL -> its entry's + 5)
         sub 5
         ld l,a

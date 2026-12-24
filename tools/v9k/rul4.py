@@ -114,7 +114,7 @@ def build(fars, inc_of, incs, tmp, say=print, path=SPEC, what="map 4"):
                     raise SystemExit(f"tools/v9k/rul4.py: {name} at {at:04X}h-{at + 16 * n16:04X}h meets {it} ({x:04X}h-{y:04X}h)")
             if at < 0 or at + 16 * n16 > 0x4000:
                 raise SystemExit(f"tools/v9k/rul4.py: {name} past page 0")
-            used.append((at, at + 16 * n16, name))
+            used.append((at, at + b - a, name))     # (ot4: the up to 15 bytes copied past its end may lie where a later piece is put: the loader goes by the list's order)
             rel, rom, link = [], {}, {}
             for p in range(a - 0xA000, b - 0xA000):     # (a relative jump out of the piece would miss: the bytes after the copy)
                 k, text = where.get(p, (1, ""))
@@ -186,4 +186,10 @@ def image(blob, rom):
                 b[q] = (b[q] - sub) & 255
                 n -= 1
         out[at] = bytes(b)
+    order = list(out)                                                       # (a piece is copied in sixteens: up to 15 bytes past its end, which one after it in the list may then write)
+    for k, at in enumerate(order):
+        past = min((x for x in order[k + 1:] if at < x < at + len(out[at])), default=at + len(out[at]))
+        if at + len(out[at]) - past > 15:
+            raise ValueError(f"the piece at {at:04X}h reaches {at + len(out[at]) - past} bytes into the one at {past:04X}h")
+        out[at] = out[at][:past - at]
     return out

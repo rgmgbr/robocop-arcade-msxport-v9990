@@ -708,3 +708,25 @@ were never changed.
   the play and the V9990's memory the same.
 - **Against the build before, of the banks that rounds 1 to 7 run** only these differ, each in the choice of a bank by the map or in a bank's number: 14 (FAR35, 31 bytes), 28 (FAR2, 62), 30 (FAR4, 1), 33 (FAR7, 26), 45 (FAR19, 1), 50 (FAR24, 16), 56 (FAR30, 1), 60 (FAR34, 16), 137 (FAR45, 31), 160 (FAR36, 37).
 - **FAR34 has 10 bytes left and FAR35 5:** the next round's choices need a place of their own.
+
+## Measured: V9990 edition, ot2, round 9's code (2026-12-23)
+
+- **Four banks** (`V9R9BANKS`, behind round 9's head's place; the numbers move with the list):
+
+| Bank | What | Left at its end |
+|---|---|---|
+| 178 | FAR54, msx/v9k/v9map9.asm: page 0, the loader, the flow (round 8's FAR50 once more), 7,782 bytes | 410 bytes |
+| 179 | FAR55, msx/v9k/v9mach9.asm: what page 0 draws beside the crowd (round 8's FAR53 without its robots), the picture's part, the map's boss bank, 7,698 bytes | 494 bytes, the fight's (OT5) |
+| 23, 24 | M7, the spawn list and the grid behind it, 12,441 bytes (`V9JOINED`) | 3,943 bytes |
+
+- **No bank for the gate and the types:** FAR51 and FAR52 serve rounds 8 and 9 as one copy.
+- **Left in the banks that the round touched:** FAR30 7 bytes, FAR34 10, FAR35 9: nothing more by the map can be chosen there without taking bytes back. FAR29 is 327 bytes shorter (the V9958's drawing of the talk and the lifts' question for it are out, `if V9K`).
+- **Page 0 in a picture (segment 9) on round 9,** by marks (no byte read, written or run from the first tick to the round's end in fifteen courses): `M7_R5` whole and 14 before it (13F2h-15AFh, 446 bytes), 1C60h-1D5Fh (256), 1A71h-1AE6h (118), 116Bh-11CFh (101), 21C6h-2223h (94), 18B0h-18FFh (80); for variables `M7_W5` (30C0h, 64) and 33B0h-33FFh (80).
+- **The mapper's segments 7 and 11 to 14** hold the patterns' streams of the set-up and are read by nobody in play; 1, 2, 3, 5, 6 and 10 are the own cells' pages (`m4_segs`), read in play whenever a cell of theirs is fetched; 8 is the renderer's own.
+
+## Measured: V9990 edition, ote, the arcade's ending (2026-12-24)
+
+- **One bank:** FAR56 (msx/v9k/v9end.asm; 10 now, the numbers move with the list `V9R9BANKS`): 4,035 bytes, 4,157 left. With 40 names of testers 5,495.
+- **Seven streams** of the picture (`V9ENP`, each whole in one bank, in places that were empty): 48,628 bytes packed to 7,815.
+- **Left for later streams:** 70,402 bytes of places. FAR2 has 13 bytes more at its end (the 0 key of the test builds), FAR9 none.
+- The MSX2 edition's ending (FAR13, its picture END) stays out (`V9FAROUT`).

@@ -234,7 +234,7 @@ class Check(Robots, r7pix.Check):
             out.append(q)
             self.beh.append(False)
         self.nrob = len(out)
-        for i in range(self.CAGES):                             # the lifts' cages
+        for i in self.cages():                                  # the lifts' cages
             a = L["LF_RAM"] + L["LF_LEN"] * i
             if p.b(a) & 0x80:
                 put("cage", N("CAGE"), p.w(a + 2), p.w(a + 4))
@@ -267,6 +267,9 @@ class Check(Robots, r7pix.Check):
             put("bar" if N("BAR") <= q[0] < N("BAR") + 7 else "solid", *q, True)
         self.each = [i for i, w in self.said.items() if w.startswith("robot's fire")]                        # (what gives way each for itself)
         return out
+
+    def cages(self):
+        return range(self.CAGES)
 
     def solids(self, p):
         """The crates, what they hold and what lies in the open, with its label; at their places in the list the bars $11 (kind 2; their state is the frame, 1 to 6, 0 none: msx/solids.asm sd_bar)"""
@@ -369,7 +372,8 @@ class Check(Robots, r7pix.Check):
         return r8cmp, ST
 
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0, pilot=None, machine=None, idle=20):
-        """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
+        """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it, to round 8's end at the most: where round 9 begins
+        (msx/v9k/v9map9.asm, step ot2) the pictures are another model's"""
         Course8 = self.courses()
         if mode.startswith("loose") and not pilot:
             from r8walk import Loose as pilot
@@ -399,8 +403,8 @@ class Check(Robots, r7pix.Check):
             return False
         m.stop_at("tk_go", None, on)
         end = m.t + after
-        while m.t < end:
-            m.run(1.0)
+        while m.t < end and m.peek("st_map") == self.MAP:
+            m.run(0.25)
             if m.L.m_get(m.m, 7) - self.cap0 >= self.WIN - self.TAIL:
                 self.flush(m)
                 self.open(m)
@@ -437,7 +441,7 @@ class Check(Robots, r7pix.Check):
     def holes(self, p):
         """the code in the first hole of the keys' map (msx/v9k/v9ram8.inc) as it was laid; what the queue of names came to"""
         S = self.S
-        code = p.e(S["M4_HR"], S["M8_NQ"] - S["M4_HR"])
+        code = p.e(S["M4_HR"], S["M8_R1E"] - S["M4_HR"])
         keep = [i for i in range(len(code)) if S["M7_E0"] != S["M4_HR"] + i and not S["H8_ROB"] <= S["M4_HR"] + i < S["H8_ROB"] + 3]
         code = bytes(code[i] for i in keep)
         self.code = self.code or code
@@ -597,7 +601,7 @@ class Check(Robots, r7pix.Check):
             self.arcs.append((t, n))
             def plain(n):                                       # (the numbers that go by the place, as MAME's list has them)
                 for w, v, k in (("TURTOP", "TURRET", 7), ("ROBTOP", "ROBOT", 9), ("SOLF", "SOL", 16)):
-                    if not isinstance(n, str) and self.o["N8_" + w] <= n < self.o["N8_" + w] + k:
+                    if not isinstance(n, str) and "N8_" + w in self.o and self.o["N8_" + w] <= n < self.o["N8_" + w] + k:
                         return n - self.o["N8_" + w] + self.o["N8_" + v]
                 return n
             self.lists(t, s, [[plain(q[0])] + q[1:] for q in objs])

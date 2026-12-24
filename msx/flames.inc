@@ -5,10 +5,10 @@ fa_zero:                        ; (the V9958's sprite of it: not used here), 1 i
         ld (ix+14),1            ; before their move ($71E2; msx/v9k/v9gate5.asm J7_MV)
         ld (ix+15),0
         ret
-fa_tick:                        ; each flame's age + 1; past 16 gone (maps 6 and 7)
-        ld a,(st_map)
+fa_tick:                        ; each flame's age + 1; past 16 gone. Not here on maps 5 to 7 (ot4: 6 and 7 too), whose eb_update counts it:
+        ld a,(st_map)           ; counted twice, round 9's flames went after 8 ticks, the arcade's after 15 (MAME n9n 39)
         cp 5
-        ret z
+        ret nc
         ld a,(r_seq)            ; (not while he draws his gun: task_17 waits, msx/bullets.asm eb_update)
         and 3
         ret nz

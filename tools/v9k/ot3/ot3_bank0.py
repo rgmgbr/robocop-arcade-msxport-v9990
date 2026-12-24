@@ -157,6 +157,11 @@ def cage_items(view):
     return rows, q, tot
 
 
+# (layer, colour) or (layer, colour, the first and the last scene that see it): an entry chosen by eye, not the search's:
+# - the far buildings' grey (dE 7.8; the sky's entry has 5.9). In the sky's entry they were gone but for their shaded edges, thin lines in the sky; in this one,
+#   the shaded sides' own, they stand as the arcade's do
+# - the lit edge of the sign at the row's left end (dE 11 and 13): both greys stood in the buildings' light entry (19 and 12), a white corner on a dark sign
+BY_EYE = {("back", (104, 142, 142)): 15, ("front", (104, 123, 104), (1, 2)): 15, ("front", (123, 142, 123), (1, 2)): 15}
 # (colour, 8 bits): what its pixels count beside the others': small things that the eye goes to and that a search by size alone would lose
 WEIGHT = {(159, 176, 104): 5, (142, 142, 71): 5, (208, 208, 142): 6, (176, 176, 104): 6, (104, 104, 34): 3,                     # the lamps' yellow light
           (142, 17, 1): 12, (104, 0, 0): 8, (90, 0, 0): 8, (71, 1, 0): 5, (123, 56, 34): 4, (104, 34, 17): 4,                   # the red of the signs
@@ -209,6 +214,12 @@ def fit(seeds=range(4), view=None, kicks=KICKS, start=START, lam=TU.LAM, log=Fal
         if best is None or v < best[0]:
             best = (v, P.copy(), a.copy(), T.unit)
     total, P, a, unit = best
+    for i, it in enumerate(items):
+        q = (it["layer"], it["rgb"])
+        e = BY_EYE.get(q, BY_EYE.get((*q, tuple(it["zone"])))) if start is not None else None
+        if e is not None:
+            assert len(set(P[e - 1, it["zone"][0]:it["zone"][1] + 1].tolist())) == 1, (it, e, "is not one colour over its scenes")
+            a[i] = e
     banks = np.zeros((ns, 16, 3), np.int64)
     for s in range(ns):
         banks[s, 1:] = ALL5[P[:, s]]

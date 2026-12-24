@@ -35,7 +35,7 @@ LG = np.dtype([("t", "<i8"), ("a", "<u4"), ("n", "<u4"), ("pc", "<u2"), ("k", "u
 KN = np.dtype([("map", "<i4"), ("rnd", "<i4"), ("reg", "<u4", (29, 2, 256)), ("sat", "<u4", 256), ("lin", "<u4", 128), ("opl", "<u4", (3, 256, 256)), ("gap", "<i8", 3)], align=True)
 ROOM, ROUNDS = 6_000_000, 16
 F5, WAYS = (7, 1), (0x08, 0x08, 0x08, 0x08, 0x04, 0x01, 0x02, 0x09, 0x0A, 0x05, 0x06, 0x00)
-NAME = {(0, 0): "front", (1, 1): "1", (2, 2): "2", (255, 3): "3", (4, 4): "4", (3, 5): "5", (255, 6): "6", (5, 7): "7", (6, 8): "8", (7, 9): "9"}
+NAME = {(0, 0): "front", (1, 1): "1", (2, 2): "2", (255, 3): "3", (4, 4): "4", (3, 5): "5", (255, 6): "6", (5, 7): "7", (6, 8): "8", (7, 9): "9", (255, 0): "the ending"}
 SHOWN = ("front", "1", "2", "3", "4")                                    # the rounds that a real machine has shown right with test ROM 56
 AREA = ("layer A's patterns", "the sprites' table", "layer B's patterns", "layer A's names", "layer B's names")
 FM = ((0x20, 0x35, "20h (AM VIB EGT KSR MULT)"), (0x40, 0x55, "40h (KSL TL)"), (0x60, 0x75, "60h (AR DR)"), (0x80, 0x95, "80h (SL RR)"), (0xA0, 0xA8, "A0h (F-number)"),
@@ -182,7 +182,7 @@ def main():
         way.add_argument(n, metavar="PREFIX")
     ap.add_argument("--seconds", type=float, default=100.0)
     ap.add_argument("--games", type=int, default=1)
-    ap.add_argument("--rounds", default="0,1,2,3,4,5,6,7,8")
+    ap.add_argument("--rounds", default="0,1,2,3,4,5,6,7,8,9,10")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--sites", nargs="*", default=[], metavar="FOLDER")

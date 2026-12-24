@@ -5,7 +5,7 @@
 MODE: clear (shooting, up all seven lifts, ED-209 destroyed, the kidnapper shot in the only ticks in which he can be, the talk, then what comes after it, to the front or the name entry), quiet (the same way,
 a punch only at what blocks him; --hold ticks at the boss point), idle (no key, --idle seconds), lifts (halfway, down, up again; off one by a jump, called down from below; the long one
 with a stop on its way, let go between two floors, and down again as far as it goes), back (on the top row to the camera's x 500, back, down lifts 7 and 6, up again, then as clear), die_foot, die_lift (on lift 2 between two floors), die_long (on
-the long lift), die_laser, die_spike, die_missile (in the fight, far from ED-209), die_kid (in the rescue), die_time, die_time_fight, die_time_rescue: his energy is filled up to the place, then his next loss
+the long lift), die_laser, die_spike, die_row (on the top row), die_missile (in the fight, far from ED-209), die_run (on the way to the row's end), die_kid (in the rescue), die_time, die_time_fight, die_time_rescue: his energy is filled up to the place, then his next loss
 kills him (die_time: the clock at 0:01); after 400 ticks without one the clock does it; then 150 ticks of the new life. over: he dies on the foot three times: GAME OVER, the name entry or the front.
 f5_foot, f5_lift, f5_long, f5_row, f5_lock (the boss point's tick), f5_fight, f5_dying ($25's explosions), f5_run, f5_kid, f5_talk: on a cheat build, F5 at that moment. After the round's end a new game by START.
 What a course came to is told; an error of the program, a note or a stop is a fault. As a module: play(machine, mode, ...) -> Course."""
@@ -24,6 +24,11 @@ LIFT = ((480, 1760, 1648), (288, 1648, 1520), (480, 1520, 1392), (288, 1392, 126
 FLOORS = (1760, 1648, 1520, 1392, 1264, 1136, 1008, 880, 752, 624, 480)
 ED = collections.namedtuple("ED", "x y f face act hp die")
 KID = collections.namedtuple("KID", "x act f face end px")
+
+
+def rules(b):
+    """(ot5) the labels of FAR58, the rules of the round's end (msx/v9k/v9ed9.asm): its label file has the number of its place among the far banks, less than 58 while a branch lacks one before it"""
+    return next(d for n in range(58, 54, -1) if Path(f"{b.prefix}.far{n}.labels").exists() for d in [b.far(n)] if "x9_tick" in d)
 
 
 def score(m):
@@ -63,7 +68,7 @@ class Course9(Course8):
         self.hold, self.leg, self.leg_t, self.ended, self.g_ed = hold, 0, 0, False, 0
         self.f55 = f = m.b.far(55)
         self.legs = self.way(mode)
-        b = m.b.rom[m.b.g["FAR55_BANK"] * 8192 + f["e5_bhd"] - 0xA000:][:24]
+        b = m.b.rom[m.b.g["FAR58_BANK"] * 8192 + rules(m.b)["e5_bhd"] - 0xA000:][:24]
         self.heads = [[tuple(v - 256 * (v > 127) for v in b[8 * k + 4 * j:8 * k + 4 * j + 2]) + tuple(b[8 * k + 4 * j + 2:8 * k + 4 * j + 4]) for j in (0, 1)] for k in range(3)]
 
     def read(self):
@@ -79,7 +84,7 @@ class Course9(Course8):
                 self.flying = sum(m.peek(f["M26"] + k * 20) > 0 for k in range(3))
             self.kid = KID(self.w(f["k7_x"]), *(m.peek(f[k]) for k in ("k7_act", "k7_f", "k7_face", "k7_end")), self.w(f["k8_x"]))
 
-        if self.mode in ("die_kid", "die_time_rescue") and self.on5 >= 3 and self.kid.act < 9 and not m.peek("t_run"):
+        if self.mode in ("die_kid", "die_run", "die_time_rescue") and self.on5 >= 3 and self.kid.act < 9 and not m.peek("t_run"):
             m.poke("t_run", 1)                                              # (the arcade's clock runs on to the kidnapper's end, and with it he shoots: step ot5's rule, not in yet)
             self.log.append(f"the clock had stopped at tick {self.n}: set going")
         # the picture's part (msx/v9k/v9part9.asm) and the camera: 0 with the camera at the shaft alone, 1 on the row up to 511, 2 with the camera at 515 alone, 3 to the end
@@ -220,6 +225,8 @@ class Course9(Course8):
             "die_long": lambda: up("punch", 1, 4) + [self.lift(5, "U", "punch", 1072), self.die(), self.lift(5), self.to(420)],
             "die_laser": lambda: [self.lift(1), self.to(392), self.die()],
             "die_spike": lambda: up("punch", 1, 4) + [self.to(343), self.die()],
+            "die_row": lambda: up("punch") + [self.to(560), self.die(), self.to(700)],
+            "die_run": lambda: up("punch") + boss("punch") + [self.fight_till(lambda: self.on5 >= 4 and self.cam > 600), self.die("time"), self.fight],
             "die_missile": lambda: up("punch") + boss("punch") + [self.to(560), self.stand(240), self.die()],
             "die_kid": lambda: up("punch") + boss("punch") + [self.fight, self.to(850, "walk"), self.stand(6, "R"), self.die()],
             "die_time": lambda: [self.lift(1), self.to(330), self.die("time")],
@@ -283,10 +290,13 @@ class Course9(Course8):
 
 
 def after(c, sec, out=None, name=""):
-    """what comes after the round, a line at each change of the game's state; with OUT a picture each 2 s"""
+    """what comes after the round, a line at each change of the game's state; with OUT a picture each 2 s. The arcade's ending (step ote: st_map 0FFh) does not count into SEC"""
     m, last, end, k = c.m, None, c.m.t + sec, 0
+    cap = end + 110
     while m.t < end:
         m.run(0.1)
+        if m.peek("st_map") == 0xFF and m.t + sec < cap:
+            end = m.t + sec
         s = tuple(m.peek(q) for q in ("st_map", "st_round", "flow", "front_mode", "V9_HOLD", "mus_q", "lives"))
         if s != last:
             c.log.append(f"{m.t - end + sec:6.1f} s after: map {s[0]}, round {s[1]}, flow {s[2]}, front {s[3]}, hold {s[4]}, tune asked {s[5]}, {s[6]} lives, score {score(m)}")

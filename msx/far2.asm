@@ -1064,7 +1064,7 @@ x_gi_d7:  bit 7,a                 ; (msx/gameinit_far.asm) (om2) the 7 key: roun
         jr nc,gi_d71
         inc b                   ; (ot2) the 9 key (bit 1): round 9 (the OMNI tower, map 7)
         rrca
-        jp c,gi_d4
+        jp c,x_gi_d0
 gi_d71: jp gi_d43
         endif
         if V9K
@@ -1104,4 +1104,13 @@ ml_src:                         ; (ot0; msx/gameinit_far.asm map_load) HL -> the
         if (st_sbank-st_mbank-1) | (SPAWN_LEN-17)
         error "msx/far2.asm ml_src: the two banks side by side in the stage's row, 17 bytes a record"
         endif
+        endif
+        if D4_ON
+x_gi_d0:                        ; (ote) the 0 key (the matrix's row 0, bit 0): the ending alone, as round 10 (msx/far9.asm x_bonus), like the 3 key's range
+        xor a
+        call kb_row
+        ld b,10
+        rrca
+        jp c,gi_d4
+        jp gi_d41
         endif

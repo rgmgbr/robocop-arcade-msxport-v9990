@@ -9,15 +9,15 @@ pictures (tools/v9k/ot3/mkv9r9.py: build/v9k/r9, its form in build/archive/ot3/f
 
 what the ROM holds (the Makefile's V9R9NEXT, V9R9TAILS):
 - v9h.bin: V9H9, the head's two banks behind round 8's five, with map 7's map table (tools/v9k/m2d/v9mt.py build_mt); its scenes and maps stand in it;
-- cb, cc and cd, s0 and tk, s1, pa and pb, rn (.zx0): round 9's own cells (the pages 11 and 12 of 127, the second in two parts), the scenery's first 384 patterns
-  and the talk's (a segment), its other 196 and the pod's of ED-209 (a segment; the pod in two parts), the names of ED-209's pictures: R9CB, R9CC, R9CD, R9S0,
-  R9TK, R9S1, R9PA, R9PB, R9RN. The walk's patterns and the robot's first 1,120 are round 8's streams (V8WR2, V8RB0, V8RB1);
+- cb, cc and cd, s0 and tk, s1, cg, pa and pb, rn (.zx0): round 9's own cells (the pages 11 and 12 of 127, the second in two parts), the scenery's first 384 patterns
+  and the talk's (a segment), its other 196 and the pod's of ED-209 (a segment; the pod in two parts), the lifts' cages', the names of ED-209's pictures: R9CB, R9CC,
+  R9CD, R9S0, R9TK, R9S1, R9CG, R9PA, R9PB, R9RN. The walk's patterns and the robot's first 1,120 are round 8's streams (V8WR2, V8RB0, V8RB1);
 
 and what the sources include where V9R9 is 1:
 - v9p9.inc: each item's bank and address, map 7's values of the equates that the engine knows by map 1's (P4_), the objects' numbers (N9_, and under
   N8_ and N7_ what the code shared with rounds 8 and 7 names);
 - T9_ld_zt.inc, T9_low.inc, T9_lownib.inc, T9_hudq.inc, T9_M4_GMAP1-3.inc, T9_M7_GMAP1L.inc, T9_M7_GMAP3L.inc, T9_r4_gt0.inc, T9_r4_gtt.inc: round 8's T8_ files
-  with this round's values; T9_grid.inc: the beams' and the spike's names (round 8's); T9_rob.inc: bank 3's colours by its owners; T9_bob.inc: the
+  with this round's values; T9_grid.inc: the beams' and the spike's names (round 8's), the cages' by phase; T9_rob.inc: bank 3's colours by its owners; T9_bob.inc: the
   gun's height; T9_city.inc: the city's last column; T9_pens.inc: the black of the windows by the bank that layer A is in."""
 import re
 import shutil
@@ -76,7 +76,7 @@ def main(argv):
     # --- the streams, none longer than the ROM's rooms (4 KB; one of 5): the talk's patterns go behind the scenery's first ones, the pod's behind its others,
     # and the second page of cells and the pod come in two
     size = {}
-    for name, src, want in (("cb", "cells9_0", 127 * 128), ("s0", "scen9_0", 12288), ("tk", "talk9_0", 2048), ("s1", "scen9_1", 7168), ("rn", "rob9n", 13500)):
+    for name, src, want in (("cb", "cells9_0", 127 * 128), ("s0", "scen9_0", 12288), ("tk", "talk9_0", 2048), ("s1", "scen9_1", 7168), ("cg", "cage9_0", 3072), ("rn", "rob9n", 13500)):
         z = (r9 / f"{src}.zx0").read_bytes()
         assert len(zx0.unpack(z)) == want, src
         (out / f"{name}.zx0").write_bytes(z)
@@ -90,7 +90,7 @@ def main(argv):
     assert (r9 / "walk9.bin").read_bytes() == raw("walk9_0") and N["N9_RB0"] == 63 and N["N9_RBLK"] == 1120 and (N["N9_RSKIP"], N["N9_RSPLIT"]) == (1600, 896)
     assert (r9 / "walk9.bin").read_bytes() == zx0.unpack((g8 / "wr2.zx0").read_bytes())[:2048], "the walk's patterns are not round 8's"
     zt = [(PAGES[7], "V7CE0"), (PAGES[8], "V7CE1"), (PAGES[9], "V8CE9"), (PAGES[11], "R9CB"), (PAGES[12], "R9CC"), (PAGES[12] + "+80h", "R9CD"),
-          ("R4_FSEG0", "V8WR2"), ("R4_BSEG", "R9S0"), ("R4_BSEG+80h", "R9TK"), ("R4_CSEG0", "R9S1"), ("R4_CSEG0+80h", "R9PA"), ("R4_CSEG0+80h", "R9PB"),
+          ("R4_FSEG0", "V8WR2"), ("R4_FSEG0+80h", "R9CG"), ("R4_BSEG", "R9S0"), ("R4_BSEG+80h", "R9TK"), ("R4_CSEG0", "R9S1"), ("R4_CSEG0+80h", "R9PA"), ("R4_CSEG0+80h", "R9PB"),
           ("R4_ASEG0", "V8RB0"), ("R4_ASEG1", "V8RB1"), ("R4_ASEG2", "R9RN")]        # (+ 80h: behind the one before: msx/v9k/v9tail.asm)
     o, lab = [], "ld_zt:  "
     for s, b in zt:
@@ -135,7 +135,11 @@ def main(argv):
         return [int(v) for ln in tab[name] if w in ln.split(";")[0] for v in re.findall(r"\d+", ln.split(";")[0].split(w, 1)[1])]
     _, tab8 = tables(g8 / "T8_grid.inc")
     assert dbs("n9_beam") == dbs("n8_beam", tab8) and dbs("n9_spike") == dbs("n8_spike", tab8) and (N["N9_BEAMH"], N["N9_SPIKEH"]) == (14, 10), "the beams' names are not round 8's"
-    (out / "T9_grid.inc").write_text((g8 / "T8_grid.inc").read_text())
+    cage = dbs("n9_cage", w="dw")
+    assert (N["N9_CAGEW"], N["N9_CAGEH"], N["N9_CAGEB"]) == (5, 11, 110) and len(cage) == 220 and {v for v in cage if v} <= set(range(N["N9_CAGEP"], N["N9_CAGEP"] + N["N9_CAGEPN"])), "the cages' names"
+    (out / "T9_grid.inc").write_text((g8 / "T8_grid.inc").read_text() + "\n".join(
+        ["n9_cage:                        ; a lift's cage in layer A: 11 rows of 5 names (words), by its y's four phases of 2 dots; behind them an empty one"] +
+        ["        dw " + ",".join(map(str, (cage + [0] * 55)[i:i + 5])) for i in range(0, 275, 5)]) + "\n")
     b3 = {n: dbs(f"n9_b3{n}") for n in ("walk", "men", "robot", "hit")}
     bob, city33 = dbs("n9_rbob"), dbs("n9_city33", w="dw")
     assert all(len(v) == 45 for v in b3.values()) and len(bob) == 9 and len(city33) == 20
@@ -197,7 +201,7 @@ def main(argv):
     # --- the equates
     o = ["; the head: its own numbers from V9H9_BANK on; RoboCop's bodies and torsos stand in round 8's (V7_HEAD)", "V7_HEAD: equ V9H8_BANK", "R9_HEAD: equ V9H9_BANK"]
     o += ["R9_S0_N: equ 12288               ; the scenery's first patterns, behind them", "R9_TLK_N: equ 2048             ; the talk's", "R9_S1_N: equ 7168                ; the scenery's others, behind them",
-          "R9_POD_N: equ 6144               ; the pod's", "V8_WLK_N: equ 2048               ; (round 8's: layer A's in the walk, at their segment's 0080h; behind them", "V8_RB2_N: equ 5120               ;   the last of block 0)",
+          "R9_POD_N: equ 6144               ; the pod's", "R9_CAG_N: equ 3072               ; the lifts' cages', behind the last of round 8's robots", "V8_WLK_N: equ 2048               ; (round 8's: layer A's in the walk, at their segment's 0080h; behind them", "V8_RB2_N: equ 5120               ;   the last of block 0)",
           "V8_RB0_N: equ 15360", "V8_RB1_N: equ 15360", "V4_NLOW: equ 2"]
     assert E["V9_NSCN"] == 4 and len(scn) == 320
     assert all(scn[80 * s + N["N9_SC_MID"]:][:6] == h[sw + N["N9_SC_MIDAT"]:][:6] for s in range(4)), "bytes 3 to 8 of a scene are not what stands in the blank's runs"
@@ -212,8 +216,8 @@ def main(argv):
     same = [k for k in n8 if f"N9_{k}" in N]
     other = {k for k in same if n8[k] != N[f"N9_{k}"]}
     # round 8's numbers with another value here: its scenes and its solids have their own, the big robot's pictures stand first in their file
-    assert other == {"SCNCY", "SOL", "SPATS", "SROWS", "R1ROWS", "R1B", "R1AT", "R1DY"}, f"round 8's numbers with another value: {sorted(other)}"
-    o += [f"N8_{k}: equ {N[f'N9_{k}']}" for k in same if k not in other or k == "SOL"]
+    assert other == {"SCNCY", "SOL", "CAGE", "SPATS", "SROWS", "R1ROWS", "R1B", "R1AT", "R1DY"}, f"round 8's numbers with another value: {sorted(other)}"
+    o += [f"N8_{k}: equ {N[f'N9_{k}']}" for k in same if k not in other or k in ("SOL", "CAGE")]
     o += [f"N7_{k}: equ {N[f'N9_{k}']}" for k in n7 + ["FLAME"] if f"N9_{k}" in N]      # (FLAME: the tank thug's, whom round 8 has not)
     o += re.findall(r"^V7_HIBN?: equ \d+", (g7 / "v9p7.inc").read_text(), re.M)
     inc("v9p9.inc", o + ["V7_NLOW4: equ 0", "V7_LOWP2: equ 0                 ; M4_LOWP2's bits (T9_hudq.inc) as they are: the stretches that have a part 1",

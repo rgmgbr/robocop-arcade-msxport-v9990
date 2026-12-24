@@ -22,6 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RUNS = Path(os.environ.get("OT_RUNS", Path.home() / "msxports-work/v9k/ot1_runs/mame"))
 os.environ.setdefault("OT_RUNS", str(RUNS))
+os.environ["JY_RUNS"] = str(RUNS)                               # (jycom's place of the recordings, read when it is imported)
 sys.path[:0] = [str(HERE), str(HERE.parent / "ot2"), str(HERE.parent / "ot3"), str(HERE.parent / "ot4"), str(HERE.parent / "ot1"), str(HERE.parent / "oc2b")]
 import r8pix  # noqa: E402
 import v9pic9  # noqa: E402
@@ -77,7 +78,7 @@ class Check(r8pix.Check):
     def player():
         import ot3_state as ST
         import r9cmp
-        return r9cmp, ST
+        return r9cmp.r8cmp, ST                                  # (round 8's player with round 9's map, types and ways to die: tools/v9k/ot4/r9cmp.py)
 
     def course(self, mode, *a, pilot=None, **k):
         if mode.startswith(("loose", "row", "drop")) and not pilot:
@@ -113,6 +114,17 @@ class Check(r8pix.Check):
         m.go_on(at[0])
 
     # --- the list
+    def cages(self):
+        """the lifts whose cages are sprites: in the shaft none (layer A's), on the top row the seventh"""
+        return [] if self.was[1] == 0 else [6]
+
+    def objects(self, p):
+        """round 8's list; the grenades stand behind layer A with the enemies"""
+        out = super().objects(p)
+        a, b = self.groups[1]
+        self.beh[a:b] = [True] * (b - a)
+        return out
+
     def man(self, p, a, out):
         """the thug $01 with a tank on his back (gun kind 5) has pictures of his own, in his olive or in palette 8's suit"""
         E = self.en
@@ -137,7 +149,7 @@ class Check(r8pix.Check):
         self.seen["a lob that nobody draws"] += 1
 
     def grid(self, p):
-        """layer A's beams and the spike by the fixed fighters' bytes: those that touch the window"""
+        """layer A's beams and the spike by the fixed fighters' bytes: those that touch the window; the lifts' cages by their own"""
         out, S = [], self.S
         there, left = p.e(S["m8_gf"], 12), p.e(S["m8_left"])[0]
         for r, (t, x, y) in enumerate(self.fixed_at):
@@ -155,6 +167,11 @@ class Check(r8pix.Check):
             if f:
                 self.seen[r8pix.GRID[t]] += 1
                 out.append([r8pix.GRID[t], x, y, f])
+        for i in range(self.CAGES):
+            a = self.L["LF_RAM"] + self.L["LF_LEN"] * i
+            if p.b(a) & 0x80:
+                out.append(["cage", p.w(a + 2), p.w(a + 4), 1])
+                self.seen["cage"] += -88 < (p.w(a + 4) & ~7) - 80 - p.w(self.L["cam_y"]) - 36 < 212
         return out
 
     # --- the layers

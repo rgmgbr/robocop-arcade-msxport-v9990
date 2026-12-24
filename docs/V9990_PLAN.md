@@ -13252,3 +13252,107 @@ and a ninth bit for the gate's floors; how many the gate would hold on F3 and F4
 
 **Corrected in docs/ARCADE_ANALYSIS.md:** $27 (its death, the fist, its muzzle, camera x 464), $26 (it turns every five ticks; $FFB249 is his shots' count, so it aims at his y - 32 always), where the camera stands,
 when the clock stops.
+
+## OT2 (2026-12-23): round 9 reached, played by its rules to the president's rescue, and left for the ending; its picture still round 8's as a stand-in; no test ROM
+
+The passage through the arcade's round 9 (the code's map 7, the OMNI tower, the last one): the round in the ROM, the ways in and out, the seven lifts, the boss point, the deaths, the end. Its data are OT3's; the drawing, the crowd's rules, the fight and the ending are the steps beside and after this one.
+
+**What it is now:**
+- **Round 8's engine a second time.** msx/v9k/v9map7.asm and v9mach7.asm (with v9r4, v9load4, v9pic4, v9hud4, v9pic8, v9hud8) are assembled a third time, with `V9R8` 1 and `V9R9` 1, into FAR54 (msx/v9k/v9map9.asm) and FAR55 (msx/v9k/v9mach9.asm, the map's boss bank: msx/v9k/v9part9.asm, v9boss9.asm). What is round 9's own stands between `if V9R9`, so round 8's banks do not move.
+- **One gate and one type bank for both rounds:** FAR51 and FAR52 serve maps 6 and 7 as they are; what differs there is asked of `st_map` at run time (OT4's).
+- **The choices of a bank by the map** (FAR7, FAR24, FAR30, FAR34 to FAR37) take map 7 with map 6 by a comparison turned round (`jr c` for `jr nz`), or by a table of the maps' banks (FAR35 `r4_odt`): no byte of them moved for rounds 1 to 7.
+- **The ways in:** round 8's end, F5 there, the 9 key of a test build: one set-up. A new life sets nothing up.
+- **The boss point.** The arcade stops the camera at 515, and at 514 when he comes over the line at an even place. Here it always stops at 515, in one tick: the picture before it stands at 509, 510 or 511, the next one at 515, and no picture shows 512 to 514, where layer A, which has the city's panes until then, would have to be the big robot's already. The
+  same tick asks for the fight's picture: `m9_ask`, the picture's part (0 the climb, 1 the row, 2 the fight, 3 the rescue), one byte with one writer. The rules wait for the drawing at one place alone: the camera goes on to 768 only once `m9_shown` is 3.
+- **What waited for the V9938 or the V9958 on map 7** is out, `if V9K`: the crates' burst at the boss point, the two men's slots, the talk's writes, and the lifts' question for a cage that is still being drawn (`CG_HLD`). Nobody clears that byte in this edition: with a power-on's rubbish in it no lift of the round went up.
+- **The end:** when the talk is over the round is left with its last picture on the screen: no STAGE CLEAR, no closing window, no text, no points there, as in the arcade. The ending is a step of its own.
+
+**Verified (V), in the small machine where nothing else is said:**
+- **V [OT2] the round to its end:** tools/v9k/ot2/r9pilot.py, noise in the memories: the clear in about 3,150 ticks, the quiet one (2,863), the way with a walk back down two lifts before the fight, the lifts taken halfway and down, by a jump off and a call, no key at all, a game over, and twelve deaths, among them one in each part of the round: at the foot, on a lift between two floors, on the long
+  lift, by a beam, by the spike, on the top row, by a missile, in the run behind the fight with the camera going on, by the kidnapper, and by the clock in three places. He comes back 15 ticks later at the same place with the camera, the crowd, the lifts and the part as they were.
+- **V [OT2] the line at 515:** tools/v9k/ot2/r9lock.py, 206 ways over it (walking, jumping, thrown on and back, turned back one to six dots before it, by chance; from even and odd places), 116 more on the joined build: the camera is at 256 to 258 (the arcade's 512 to 514) in no tick, and the part turns 2 in the tick of the step. The build before it fails in each of 56.
+- **V [OT2] by F5** at ten moments (the foot, a lift, the long lift, the row, the boss point's tick, the fight, the robot's end, the run, the kidnapper, the talk), out of round 8 and from the 9 key: the round's end, and a new game after it.
+- **V [OT2] by chance:** 40 games of 200 s, 20 from the 9 key and 20 out of round 8 by F5, with and without an OPL4: no error, no note.
+- **V [OT2] page 0 and the rules' page are the same bytes** out of round 8 and by the 9 key (the fault of OC2's step cannot come back unseen).
+- **V [OT2] the rooms of page 0,** by marks on every byte read, written or run in fifteen courses (tools/v9k/ot2/r9rooms.py) and by the ends of the pieces of code before them: docs/ROM_BUDGET.md, ot2. Marks alone do not make a place free: the interrupt's table (CD00h-CE00h), the stack's depth and the code copied into the RAM stand untouched in them too.
+- **V [OT2] rounds 1 to 8 are untouched:** r8guard.py, 36 games of up to 1,200 ticks: rounds 2, 4, 5 and 7 the same in every tick, 1 but for the banks' numbers, 8 but for the place of its spawn list, which stands in one bank with the grid now; rounds 3 and 6 the same picture by picture in eight games (91,790 frames). Round 8's nine recorded runs, 33,389 pictures, equal to the model in every dot (r8pix.py).
+  By marks on the ROM, rounds 1 and 2 run or read none of the changed bytes but two: `mpr0`'s jump, which goes the same way in the same time, and FAR29's shorter code, of which round 2 runs the lifts' set-up once.
+- **V [OT2] what the round asks of the chips:** kinds.py --check, 24 games of 420 s of rounds 8 and 9 on the cheat build: 455 kinds of access, none new to a real machine.
+- **V [OT2] in openMSX** (FS-A1GT, V9990, MoonSound; tools/v9k/ot2/way9.tcl, tools/v9k/hv1/chip.py): round 8 into 9, a death and the return, the way out, the name entry (RD 07), the front; three deaths with GAME OVER: 14,451 frames and 18,109 commands, every rule of docs/HW_V9990.md kept.
+- tests/test_ot2.py: fourteen tests, each given a wrong input too.
+
+**Inferred (I):**
+- the round asks nothing of a real machine that round 8 does not: the same routines at the same addresses, but for the drawing to come;
+- that the camera stands at 515 where the arcade has 514 in half of the cases is seen by nobody: the scenery, the people and the robot move together, and the dot's difference stays for the whole fight.
+
+**Not done here:** the picture (all scenery, ED-209, its missiles, the kidnapper, the president, the talk are not drawn or drawn as round 8's); the points and the ticks of the fight's end against the arcade (OT5); the crowd's rules (OT4); the pace, which borrowed pictures cannot tell.
+
+## OTE (2026-12-24): the arcade's ending, with the port's own lines, the way into it from round 9 and out of it into the name entry; no test ROM
+
+After round 9 the arcade shows RoboCop in his car, the city going past behind its windows, the credits rising beside it, THE END & ALL OVER; then 270,000 points, the name entry, BEST PLAYERS. With it the game has its end. It is a bank of its own, FAR56 (msx/v9k/v9end.asm), and seven packed streams; its facts, its maker, its
+model and its checks stand in tools/v9k/ote/. The MSX2 edition's (msx/far13.asm) stays out of the ROM.
+
+**What it is now:**
+- **The picture is the arcade's,** 144 x 128 dots at its place, every dot: the car and RoboCop in layer A (bank 1), the city in layer B (bank 0), 512 dots wide as the plane, the credits as sprites (bank 2), nine rows of six, cut at the window's edges by twelve black ones before them in the table: 12 a line at the most. All of it is loaded with the display off; from
+  then on no command runs, and a picture is layer B's scroll X, 66 sprites, 48 colours.
+- **Every colour is the arcade's own, to the nearest of the chip's 32 steps.** The city has 19 colours and a bank 15: the four that only its lower part has take the entries of four that only its upper part has, from line 122 on, an entry in each line's blank, as the HUD's bands do it.
+- **The arcade's six states, to the frame:** the last round's picture fades out (78 of its frames), this one fades in (82), stands (6), the column rises a line and the city goes a dot every second frame (2,705), THE END stands (127), all fades out (58). The V9990's frame (59.92 a second) counts the arcade's (57.44) by a 16-bit sum; the levels are the arcade's own, group by group.
+- **State 1 works on whatever picture a round leaves:** the 64 colours are read where every round keeps them (the head's, the blank's list, the HUD's bands' two lists), and the interrupt goes over to the next step's three lists by itself, at line 227. The round's page 0 is given back as it was.
+- **The text** (the user's words): the arcade's 169 rows as they are; behind them UNOFFICIAL / FAN PORT / MSX PORT BY / RODRIGO / G. M. GARCIA, as in the MSX2 edition and at its place, then THANKS TO / MSX BRASIL / OFICIAL; then, once there are any, TESTERS and their names. The Makefile's `ENDING_PORTLINE`, `ENDING_THANKS`, `ENDING_TESTERS` have it: lines with | between them, 12 signs each,
+  40 names at the most; a sign that the arcade's letters do not have stops the build and is named. Six lines stand in the arcade's own gap and take no time. Each one more makes the column two rows longer and state 4 32 frames (0.56 s); all behind it follows as in the arcade. With the thanks the ending is 2.2 s longer than the arcade's, with 40 names 25.6 s; the play time does not count them.
+- **The port's lines share the patterns of ten:** a line's six (it fills one half of each) are written while it is still under the window, one a picture, 64 bytes in the frame's blank behind the sprite table. So there is room for any list.
+- **The sound:** the round's tune fades (the arcade's $C0), stop, the sound's whole start-up in the black, tune $33 with the first picture; $01 as all fades out. $33 has an intro of 24.5 s and then a loop of 44 s without an end: no list is too long for it.
+- **The ways in:** round 9's end (`r4_end`, V9R9) and, in a test build, the 0 key at START, the ending alone. **Out:** 270,000 points, RD "AL" (msx/far15.asm x_bt_end, never run before in this edition), the name entry or, with a score under the table's, straight the attract; a new game. No key ends it, as in the arcade.
+
+**Verified (V):**
+- **V [OTE] the model against MAME** (otecheck.py, every frame of states 2 to 6, the port's lines alone in the column): 2,966 of 2,978 frames equal dot for dot at the chip's 5 bits a channel, 12 off by 1 of 31 within the two fades. Against the arcade's 8 bits, mean and worst colour difference: the car and RoboCop 0.36 and 2.63, the city 0.88 and 2.79, the letters 1.23 and 1.33.
+- **V [OTE] every shown frame against the model,** in the small machine (oterun.py), noise in the memories, with and without an OPL4: with the thanks 3,243 of 3,243 (54.070 s for the arcade clock's 54.069), without them 3,110 of 3,110 (the arcade's own length), with 8 names 3,577 of 3,577, with 40 4,645 of 4,645; none torn; every one of the arcade's frames is seen.
+- **V [OTE] state 1:** from round 9's end, played by keys, and on round 8's last scene: each of its 83 to 85 frames is the round's last picture, line by line with its bands, less the level of its step. 1.40 s for the arcade's 1.36.
+- **V [OTE] the two video chips' frames against each other** in 22 places (state 1) and at every 8th line (states 2 to 6), a processor slower by 5 %: 23,486 frames, no fault. The interrupts are off for 318 us at the most, in the frame's blank; 253 us in the picture, at the four colours' lines.
+- **V [OTE] the way out:** the record (270,000 more, AL, the play time), its name by keys, BEST PLAYERS; the story and round 1 of the next game equal a first game's in every dot; a full table leads to the attract. F5 held on a cheat build changes nothing.
+- **V [OTE] what it asks of the chips:** kinds.py --check --rounds 10: 425 kinds of access, none new to a real machine.
+- **V [OTE] in openMSX** (tools/v9k/ote/oteomsx.tcl; FS-A1GT with a MoonSound and FS-A1ST without an OPL4; by round 9's end with F5 on the cheat build, and by the 0 key with nobody at the keys): 232 pictures of the ending the model's at their moment, 28 of the fade; 36,907 frames under the real chip's rules (chip.py), every rule kept.
+- **V [OTE] the sound beside round 1's in openMSX** (otesound.py): the start-up is round 1's write by write (1,054), and so is every write to the FM from the request to the stop (6,064 in 53 s); the level by the second 0.01 dB beside round 1's in the median, 0.31 at the most; silence behind the stop, the name entry's tune 1.9 s after it. Without an OPL4 0.04 dB in the median.
+- **V [OTE] rounds 1 to 8 are untouched:** against the same tree without the ending, the ROM differs in FAR54 (round 9's end), FAR56, the number of FAR58, two bytes of FAR9 (round 10's bank), the 0 key's in FAR2 and seven places that were empty. 36 games of up to 1,200 ticks (r8guard.py): the same in every tick.
+- tests/test_ote.py: eleven tests, each given a wrong input too (40 made-up names among them).
+
+**Found on the way (V):** the city makes a step of two dots as state 5 begins (frame 3825 of the capture): the arcade counts it twice there. The model has it, as the arcade.
+
+**Inferred (I):**
+- a layer's dots with a colour bank other than 0 fade with the sprites, one of the arcade's frames early: nobody sees it;
+- what a real machine shows is what openMSX shows here: every access is of a kind that a real machine has done right for this game.
+
+**Not done here:** the testers' names (the user's list: one line of the Makefile); state 1 on round 9's own last picture, whose drawing is a step beside this one: `oterun.py PREFIX --from9 --out` proves it on that build.
+
+## OT3 (2026-12-23): round 9's pictures as data for the V9990, the model and the proof
+
+The OMNI tower: its scenery, machines, people, ED-209, the talk, the colours and the HUD's lines, for the steps that load and draw them (OT2B, OT4, OT5). `make -f Makefile -f tools/v9k/r9pic.mk v9r9` writes build/v9k/r9; the generator and its tools: tools/v9k/ot3/, on
+rounds 4's, 5's, 7's and 8's (tools/v9k/jy3, nf3, om3, oc3, imported, not touched). The reports are in build/archive/ot3 (iCloud): format.md (what differs from round 8's files; its sections 0 and 9: what an engine must do otherwise), pictures.md (losses, proof, rules read
+off the captures), lines.txt (the sprites a line with the gate off), previews/ (twelve pairs). No emulator was run and nothing in msx/ or the Makefile was changed; the pictures were not yet drawn by the ROM.
+
+**Verified (V):**
+- **V [OT3] the pictures against the arcade:** the model (tools/v9k/ot3/v9pic9.py) draws from the files alone. **53,299 of 53,299 ticks** of 22 of OT1's runs are equal on the last data (0a310438), their 2,653 snapshots among them: nothing missing, out of place or of another
+  object, every pixel in an entry that has its colour on that line, the HUD whole. The proof was given 22 faults of different kinds and told each. (n9e and n9i play into the ending and through round 8: not looked at. n9n locked its camera at 514: its fight is compared
+  with the arcade's layers put together at 515.)
+- **V [OT3] the layers:** in the shaft layer B is the scenery, dot for dot with the camera, 192 rows of 32 names through a ring of 64; layer A holds the beams, the spike and the lifts' cages in bank 1. On the top row A is the front with its six panes as holes, B the city
+  with a scroll of its own, a quarter of the camera's way, both in bank 0. In the fight B shows front and city as one still picture and A ED-209 in bank 3.
+- **V [OT3] every change of hands is registers alone, in one blank:** the names that the new hand shows were written before, out of sight, in any number of blanks. 14,677 moments tried, half-written ones among them: 0 pixels differ.
+- **V [OT3] the fight's camera is 515 for both parities of the walk** (the arcade: 514 or 515; 20 of 21 runs 515). Nothing at 513 or 514 may be shown.
+- **V [OT3] the lifts' cages in layer A:** 4 phases of 5 x 11 names, 95 patterns; a lift's step writes 60 names, of which 47 at the most change; never two lifts in one tick. The same picture exists as a sprite record for the top row (N9_CAGE); 35,442 ticks drawn both ways: 0 pixels
+  differ. Behind them: people, dome robots, turrets, bars, crates, pickups, grenades; before them RoboCop, every shot, the explosions; no type ever needs both sides at once.
+- **V [OT3] ED-209 is round 8's $2C but for the pod on his back:** 1,120 patterns are in the ROM already, 165 are new; 30 pictures of 15 x 15 names, every place and both facings on the grid of names; a stride changes at most 168 names. His hit is 45 bytes of colours.
+- **V [OT3] four sets of scenery colours, cuts at camera y 388 and x 320 and 640,** and three owners of bank 3 (the crowd, the two men, ED-209): 60 changes in the runs, 0 pixels altered. Front and city share one set: mean dE 4.7 where two banks would have 3.1; the city pays (4.6
+  for 1.7), the front hardly (4.8 for 4.0).
+- **V [OT3] two losses that only the eye found:** the far buildings had the sky's colour and were gone but for loose bits of their edges; the sign at the row's left end had a white corner. Both have an entry chosen by eye now.
+- **V [OT3] the memory:** the head is round 8's five banks as they stand and two of this round's own (V9H9, 16,384 bytes, 391 free); the streams 21,697 bytes; 212 cells are round 9's own, in two pages. The store has round 8's 1,920 places, 1,842 filled; everything is in
+  VRAM at once.
+- **V [OT3] the lines with the gate off** (53,321 ticks, the HUD counted): over 16 in 5.3 % of the ticks (20.2 % with the cages as sprites), on F5 in 19.0 %, on F3 in 16.2 %, 26 at the most; never more than 114 in the picture (144 before).
+- **V [OT3] hue and lightness by pen:** no character's pen is turned over 40 degrees or grey; in the city 3 % of the pixels are the haze's grey, teal here; the spike's lamps are grey, as on round 8; one pen of the crates is tan for grey-green, as on the rounds before.
+- **V [OT3] the build:** the generator gives the same files at every run; tests/test_ot3.py, 17 tests, each check shown to fail on a changed copy.
+
+**Inferred (I):**
+- the set-up mirrors 41 half rows of ED-209's (42 KB) and writes the scenery's first 256 patterns into both halves: counted, not run;
+- the pickup $2 out of the crate $8 on F6: no run opens it; its picture was looked at alone.
+
+**Known differences, for the notes of the test ROM:** the warm haze over the city's horizon is plain sky, some low facades lose the pattern of their windows, the far buildings stand a shade darker; the lamps have three tones for five; the cages are neutral grey; at the lock the
+camera makes one step of 4 or 5 dots; the talk's lines stand 16 lines lower.

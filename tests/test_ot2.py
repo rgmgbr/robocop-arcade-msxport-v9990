@@ -9,7 +9,7 @@ wrong input, and must refuse it.
 - the lift asks nobody of the V9938's any more (msx/lift_far.asm CG_HLD): with rubbish there it goes up;
 - played in the small machine (tools/v9k/sim): the 9 key and round 8's end lead to the start's place with thirty ticks a second, by round 8's end under the arcade's text, with the score, the lives and
   the energy; page 0 is the same by both ways and after another round; the pilot (tools/v9k/ot2/r9pilot.py) goes up the seven lifts, ED-209 comes a tick after the boss point, its tune at + 63, the
-  camera stands at 515 to the 123rd tick after its energy is 0; the kidnapper, the president, the talk; then no jingle, no shutter, no text, no points: the name entry and the front, a new game; he comes
+  camera stands at 515 to the 123rd tick after its energy is 0; the kidnapper, the president, the talk; then no jingle, no shutter, no text, no points: the ending, its points, the name entry and the front, a new game; he comes
   back where he died, on the long lift, in the fight and beside the president; F5 on a cheat build goes from round 8 into 9 and from 9 to the way out."""
 import importlib.util
 import re
@@ -127,7 +127,7 @@ class Part(unittest.TestCase):
             self.assertTrue(self.wrong(raw=raw), was)
 
     def test_one_place_writes_the_part(self):
-        """`ld (m9_ask),a` stands once in the whole ROM's code that knows its name; the camera waits for m9_shown in e7_tick"""
+        """`ld (m9_ask),a` stands once in the whole ROM's code that knows its name; the camera waits for m9_shown in msx/v9k/v9ed9.asm x9_tick"""
         src = {p: re.sub(r";.*", "", p.read_text()) for d in ("msx", "msx/v9k") for p in (ROOT / d).glob("*.asm")}
         writes = lambda s: [p.name for p, t in s.items() for _ in re.findall(r"ld\s+\(m9_ask\)|ld\s+hl,m9_ask", t)]            # noqa: E731
         self.assertEqual(writes(src), ["v9part9.asm"])
@@ -135,21 +135,28 @@ class Part(unittest.TestCase):
         self.assertEqual(len(writes({**src, p: src[p] + "\n ld (m9_ask),a\n"})), 2)
 
     def test_the_camera_waits_for_the_picture(self):
-        """e7_tick: ED-209 gone (3), no missile in the air: 4 only when part 3 is on the screen"""
-        g = self.g
+        """(ot5: msx/v9k/v9ed9.asm x9_tick) ED-209 gone (3), its tune sent: 4 and the camera's lock his again only when part 3 is on the screen, whatever still flies"""
+        import r9pilot
+        import machine
+        b = machine.Build(PRE)
+        g = {**b.g, **r9pilot.rules(b)}
+        raw0 = b.rom[g["FAR58_BANK"] * 0x2000:][:0x2000]
 
-        def on(shown, missile=0, raw=None):
-            w = World(bytes(raw or self.raw))
+        def on(shown, left=0, raw=None):
+            w = World(bytes(raw or raw0))
             z = z80mini.Z80(w)
-            w.raw[g["e5_on"]], w.raw[g["m9_shown"]], w.raw[g["M26"]] = 3, shown, missile
+            for k in ("k7_tick", "m26_tick", "clear_far2"):
+                z.traps[g[k]] = lambda c: None
+            w.raw[g["ED_PH"]], w.raw[g["e5_on"]], w.raw[g["e5_dn"]], w.raw[g["m9_shown"]], w.raw[g["cam_blk"]] = 2, 3, left, shown, 15
             z.n, z.sp = 0, 0xF000
-            z.call(g["e7_tick"])
-            return w.raw[g["e5_on"]]
-        self.assertEqual([on(0), on(1), on(2), on(3), on(3, 5)], [3, 3, 3, 4, 3])
-        raw = bytearray(self.raw)
-        at = raw.index(bytes((0x3A, g["m9_shown"] & 255, g["m9_shown"] >> 8)), g["e7_tick"] - 0xA000)
-        raw[at:at + 6] = bytes(6)
-        self.assertEqual(on(2, raw=raw), 4)
+            z.call(g["x9_tick"])
+            return w.raw[g["e5_on"]], w.raw[g["cam_blk"]], w.raw[g["mus_q"]]
+        self.assertEqual([on(0), on(1), on(2), on(3), on(3, 2), on(2, 1), on(3, 1)], [(3, 15, 0)] * 3 + [(4, 4, 0), (3, 15, 0), (3, 15, 9), (4, 4, 9)])
+        raw = bytearray(raw0)
+        at = raw.index(bytes((0x3A, g["m9_shown"] & 255, g["m9_shown"] >> 8)), g["x9_tick"] - 0xA000)
+        self.assertEqual(raw[at + 3:at + 6], bytes((0xFE, 3, 0x20)))
+        raw[at + 3:at + 7] = 0x3E, 3, 0, 0                                  # (the question left out)
+        self.assertEqual(on(2, raw=raw)[0], 4)
 
 
 # --- played
@@ -237,7 +244,12 @@ class Played(unittest.TestCase):
             if at <= off < at + len(t):
                 t[off - at:off - at + 3] = bytes(3)
             out += [f"{at + int(i):04X}h" for i in self.np.flatnonzero(page[at:at + len(t)] != self.np.frombuffer(bytes(t), self.np.uint8))]
-        return out
+        lift, eq = self.b.far(29), R.spec(R.SPEC8)[1]                       # (ot4: msx/v9k/v9gate5.asm r7_neg, six bytes at two places of the lifts' distances on map 7)
+        neg = bytes(end[self.b.far(51)["r7_neg"] - 0xA000:][:6])
+        mend = [lift["lf_dxn"] - eq["RS8_29"], lift["lfr_ng"] - eq["RS8_29C"]]
+        if any(bytes(page[at:at + 6]) != neg for at in mend):
+            return out + ["the lifts' distances are not map 7's"]
+        return [x for x in out if not any(at <= int(x[:-1], 16) < at + 6 for at in mend)]
 
     def test_out_of_round_8(self):
         """its texts at the arcade's rows (10, 12, 14 and 16, from column 6), then "PLAYER 1" and "READY?" in 14 and 16; what he brings along; the code of page 0 is the 9 key's, a new game's after it too"""
@@ -304,7 +316,7 @@ class Played(unittest.TestCase):
         self.assertEqual(at("phase 2") - at("phase 1"), 63)
         self.assertIn("camera (515, 256)", next(x for x in c.log if x.startswith("part 2")))
         first = next(x for x in c.log if x.startswith("the camera's first step"))
-        self.assertIn(int(re.search(r"(\d+) from", first)[1]), (123, 124, 125), first)
+        self.assertIn(int(re.search(r"(\d+) from", first)[1]), (125, 126, 127), first)       # (its first tick without energy counted: MAME's camera goes 125 ticks behind it, n9k 1460 and 1585)
         k = at("the kidnapper 9")
         end = [n for n, s in heard if n > k]
         self.assertTrue(end)
@@ -316,8 +328,13 @@ class Played(unittest.TestCase):
             m.run(0.02)
             got = max(got, self.P.score(m) - had)
             seen.append(m.peek("st_round"))
-        self.assertEqual((got, m.peek("st_map")), (0, 0))                   # (no points: they are the ending's; the front or the name entry)
+        self.assertEqual((got, m.peek("st_map")), (0, 0))                   # (no points yet: they are the ending's)
         self.assertEqual(max(seen, default=9), 9)
+        rec = self.b.far(34)["m2_rec"]                                      # the ending (tests/test_ote.py), then the name entry with its points
+        m.stop_at(rec, self.b.g["FAR34_BANK"])
+        self.assertIsNotNone(m.run(110.0))
+        m.go_on(rec)
+        self.assertEqual(self.P.score(m) - had, 270000)
         self.P.after(c, 45.0)
         self.P.newgame(c)
         self.assertFalse(c.bad, c.log[-2:])

@@ -43,7 +43,7 @@ def behind(lab, news, end=0xC000):
 
 @unittest.skipUnless(PRE, "no build with round 8 and its label files")
 class Banks(unittest.TestCase):
-    NEW = {"2": ("x_gi_d7", "gi_d71", "x_ecl_v96", "ecl_v97"), "35": ("r4_od", "r4od1")}
+    NEW = {"2": ("x_gi_d7", "gi_d71", "x_ecl_v96", "ecl_v97"), "35": ("r4_od", "r4_odt")}
 
     @classmethod
     def setUpClass(cls):
@@ -55,8 +55,8 @@ class Banks(unittest.TestCase):
         return {k: v for k, v in labels(f"{PRE}.far{n}.labels").items() if 0xA000 <= v < 0xC000 and self.g.get(k) != v and not re.match(r"X\d+_|M2X_", k)}
 
     def test_the_new_choices_are_the_last(self):
-        """in FAR2 (the start's keys, the clear's sounds) and FAR35 (round 4's bank): nothing behind the new ones but FAR35's end, and ot0's ml_src (a round's grid by its place)"""
-        for n, last in (("2", ["ml_src"]), ("35", ["r4_x"])):
+        """in FAR2 (the start's keys, the clear's sounds) and FAR35 (round 4's bank): nothing behind the new ones but FAR35's end, ot0's ml_src (a round's grid by its place) and ote's 0 key"""
+        for n, last in (("2", ["ml_src", "x_gi_d0"]), ("35", ["r4_x"])):
             lab = self.own(n)
             self.assertEqual(behind(lab, self.NEW[n]), last, n)
             wrong = dict(lab, m4_late=lab[self.NEW[n][0]] + 5)
@@ -491,7 +491,7 @@ class Played(unittest.TestCase):
         self.S.enter(m, 8)
         self.first_tick(m)
         key = self.page0(m)
-        for keys, want in (((7, 1),), (6, 0)), (((7, 3),), (5, 5)):         # (F5 is row 7, bit 1; another key ends no round)
+        for keys, want in (((7, 1),), (6, 7)), (((7, 3),), (5, 5)):         # (F5 is row 7, bit 1; another key ends no round; (ot2) round 9 comes behind round 8)
             m = self.new(1, 0, b)
             self.S.enter(m, 7)
             self.first_tick(m)

@@ -380,6 +380,10 @@ mapinfo: images
 # ("A|B", 12 characters a row, "" a blank one): the unofficial fan-port line and the port's author (the user's
 # choice, 2026-11-24: "colocar meu nome no port")
 ENDING_PORTLINE ?= UNOFFICIAL|FAN PORT||MSX PORT BY|RODRIGO|G. M. GARCIA
+# (ote) and what the V9990 edition's ending says behind them (tools/v9k/ote/mkv9end.py), each line 12 characters at the most, a | between two: the thanks, then the testers, 40 at the
+# most, under a heading of their own that comes with the first name. The arcade's letters have A to Z, a to z, 0 to 9, the space and . - & ' / + ( ) : and no accents: the build stops then
+ENDING_THANKS ?= THANKS TO|MSX BRASIL|OFICIAL
+ENDING_TESTERS ?=
 ending: images $(ENDING_CAP)/pal_1200.bin
 	$(VPYTHON) -I tools/msxending.py "$(SET)" $(IMG)/maincpu.bin "$(ENDING_CAP)/pal_1200.bin" "$(ENDING_CAP)/palx_1200.bin" \
 		"$(ENDING_CAP)/snap/robocop" $(BUILD)/conv/ending --rom $(BUILD)/conv/ending $(if $(ENDING_PORTLINE),--portline "$(ENDING_PORTLINE)")
@@ -528,7 +532,7 @@ V9JOINED = 6,7
 V9DEAD = tools/v9k/ot0/dead.txt
 V9JOINS = FAR12=FAR18 FAR27=FAR16
 V9R9SOUNDS = Q15S=$(V9OT0)/q15s.bin
-V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1000-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
+V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1400-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
 	M2:1A00 S4:0420-0BC0 R5S:1800-1FF0 FAR10:1980 FAR28:1800 FAR33:0600-0C00 FAR34:19C0-1FE0
 V9R9PIECES = BPD=$(V9OT0)/bpd.bin $(foreach k,0 3 1 2,STZ$(k)=$(V9OT0)/stz$(k).bin) $(foreach k,0 1 2 3,BPP$(k)=$(V9OT0)/bpp$(k).bin) BIKEH=$(V9OT0)/bikeh.bin
 # - V9R9MOVES, blobs that stand in other banks than their place in the row, only their numbers changed: round 4's streams (V4A, into the story's four) and its code (FAR35), so
@@ -540,15 +544,19 @@ V9R9NEXT = V9H9=V9H8
 V9R9LAST = ED V9P+5 V9P+6
 #   (ot2) ROUND 9 (the code's map 7): FAR54 its page 0, its loader and its flow (msx/v9k/v9map7.asm a third time), FAR55 what page 0 draws beside the crowd and the map's
 #   boss bank ($25, the kidnapper, the president); its crowd's gate and its type bank are round 8's (FAR51, FAR52: one copy); M7 its spawn list and its grid behind it
-#   (ot2b) FAR56 the ending's place; FAR57 round 9's own layers and the changes of its parts (msx/v9k/v9pic9.asm); V9H9 its head, behind round 8's (V9R9NEXT)
-V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm FAR56=!msx/v9k/v9gap56.asm FAR57=!msx/v9k/v9pic9.asm \
-	M7=$(BUILD)/rom/map7_map.bin V9H9=$(V9G9)/v9h.bin)
+#   (ote) THE ENDING: FAR56 its code and its tables (msx/v9k/v9end.asm); V9ENP its picture, ZX0 streams that map 2's unpacker takes, each whole in one bank (pieces);
+#   tools/v9k/ote/mkv9end.py writes them and the tables (build/v9k/end)
+#   (ot2b) FAR57 round 9's own layers and the changes of its parts (msx/v9k/v9pic9.asm); V9H9 its head, behind round 8's (V9R9NEXT)
+#   (ot5) FAR58 the rules of its end (msx/v9k/v9ed9.asm), which FAR55 asks once a tick
+V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm FAR56=!msx/v9k/v9end.asm FAR57=!msx/v9k/v9pic9.asm \
+	FAR58=!msx/v9k/far58.asm M7=$(BUILD)/rom/map7_map.bin V9H9=$(V9G9)/v9h.bin)
+V9ENP = $(foreach k,0 1 2 3 4 5 6,V9EN$(k)=$(BUILD)/v9k/end/end$(k).zx0)
 V9R9BANK0 ?=
 #   (ot2b) round 9's own cells, the scenery's patterns, the talk's, the pod's, the names of ED-209's pictures, in pieces that the places hold; the rest it reads from round 8's
-V9R9TAILS ?= $(if $(filter 55,$(LAB)),,R9CB=$(V9G9)/cb.zx0 R9CC=$(V9G9)/cc.zx0 R9CD=$(V9G9)/cd.zx0 R9S0=$(V9G9)/s0.zx0 R9TK=$(V9G9)/tk.zx0 R9S1=$(V9G9)/s1.zx0 \
+V9R9TAILS ?= $(if $(filter 55,$(LAB)),,R9CB=$(V9G9)/cb.zx0 R9CC=$(V9G9)/cc.zx0 R9CD=$(V9G9)/cd.zx0 R9S0=$(V9G9)/s0.zx0 R9TK=$(V9G9)/tk.zx0 R9S1=$(V9G9)/s1.zx0 R9CG=$(V9G9)/cg.zx0 \
 	R9PA=$(V9G9)/pa.zx0 R9PB=$(V9G9)/pb.zx0 R9RN=$(V9G9)/rn.zx0)
 V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) $(foreach b,$(V9JOINS),--join $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) \
-	$(foreach b,$(V9R9SOUNDS),--sound $(b)) $(foreach b,$(V9R9PIECES),--piece $(b)) \
+	$(foreach b,$(V9R9SOUNDS),--sound $(b)) $(foreach b,$(V9R9PIECES) $(V9ENP),--piece $(b)) \
 	$(foreach b,$(V9R9LAST),--late $(b)) $(foreach b,$(V9R9MOVES),--move $(b)) $(foreach b,$(V9R8LATER),--fill $(b)) --then $(foreach b,$(V9R9NEXT),--next $(b)) $(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
@@ -556,6 +564,7 @@ rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/om0/mkfront.py $(BUILD)/conv $(BUILD)/v9k/front)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/oc0/mkpat.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(BUILD)/v9k/oc0 && cp $(BUILD)/v9k/oc0/v9zx.inc $(BUILD)/rom/)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/ot0/mkplaces.py $(BUILD)/conv $(BUILD)/v9k/q15sfx/q15.bin $(V9OT0))
+	$(if $(V9ZT_ON),$(VPYTHON) -I tools/v9k/ote/mkv9end.py --portline "$(ENDING_PORTLINE)" --thanks "$(ENDING_THANKS)" --testers "$(ENDING_TESTERS)" && cp $(BUILD)/v9k/end/v9end.inc $(BUILD)/v9k/end/v9endq.inc $(BUILD)/rom/)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field8.bin 71 $(M27)/field8_z.bin)
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)

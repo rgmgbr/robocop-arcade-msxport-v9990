@@ -545,8 +545,13 @@ m8k_34: ld a,FAR34_BANK
 ; V9958's: nobody keeps it here)
 m8_cag: xor a                   ; (before the crowd: no fire yet)
         ld (m8_fn),a
-        ld ix,LF_RAM
-        ld b,6+V9R9             ; (ot2: map 7 has seven)
+        if V9R9                 ; (ot2b) in the shaft they are layer A's (msx/v9k/v9pic9.asm n9_cg), on the top row, where it is the wall, lift 7's
+        ld a,(m9_pt)            ; stands here alone
+        or a
+        ret z
+        endif
+        ld ix,LF_RAM+V9R9*6*LF_LEN
+        ld b,6-V9R9*5
 m8c1:   bit 7,(ix+0)            ; (there)
         jr z,m8c2
         push bc
@@ -779,7 +784,11 @@ m8_beh:
         or a
         jp nz,m8_pwt
         endif
+        if V9R9
+        ld a,(m7_gs)            ; (ot2b: the grenades too: the cages' depth)
+        else
         ld a,(m7_ge)
+        endif
         ld l,a
         ld a,(nsat)
         sub l

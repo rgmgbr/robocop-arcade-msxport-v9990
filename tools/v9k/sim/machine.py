@@ -201,7 +201,7 @@ class Machine:
 
 
 # --- the game's own ways
-KEY = {2: (0, 2), 3: (0, 3), 4: (0, 4), 5: (0, 5), 6: (0, 6), 7: (0, 7), 8: (1, 0), 9: (1, 1)}    # the test builds' keys of the rounds (3 and 6: the shooting range)
+KEY = {2: (0, 2), 3: (0, 3), 4: (0, 4), 5: (0, 5), 6: (0, 6), 7: (0, 7), 8: (1, 0), 9: (1, 1), 10: (0, 0)}   # the test builds' keys of the rounds (3 and 6: the shooting range; 10, the 0 key: the ending)
 
 
 def press(m, sec=0.1):
@@ -217,7 +217,7 @@ def enter(m, n):
         m.key(*KEY[n], True)
     press(m, 0.9)
     end = m.t + 40
-    while m.peek("st_round") == 0 and m.t < end:
+    while (m.peek("st_map") != 0xFF if n == 10 else m.peek("st_round") == 0) and m.t < end:       # (the ending is no round)
         m.run(0.02)
     m.run(0.2)
     if n in KEY:

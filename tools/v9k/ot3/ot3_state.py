@@ -5,6 +5,8 @@
       "cam": the arcade's camera; in the boss's place its x is this edition's one place, LOCK_CX (so the window shows the arcade's world from there)
       "place": "shaft", "row" (the camera moves on the top row: the front is layer A's, the city layer B's), "fight" (the camera stands: one picture in
          layer B, the robot in layer A), "end" (after his end: as "row")
+      "grid": with the beams and the spike the lifts' cages, ["cage", x, y, 1], in the shaft; on the top row a cage is one of the objs. "sprites": the same shaft
+         with the cages as sprites ({"objs", "owners", "behind", "grid"} for a second state), or None: both must show one picture
       "robots": [[1, x, y, facing, body, gun, bob, flash]]: $25, whose pictures are round 8's $2C's with the pod before them
       "men": whether the two men's colours are bank 3's; "box": whether the talk's black box stands; "talk": its letters, [[row, column, word], ...] by the
          arcade's text layer (in the ticks that have it: each twentieth)
@@ -17,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ot3com as C  # noqa: E402
+import nf3_state as ST5  # noqa: E402
 import oc3_sprites as S8  # noqa: E402
 import oc3_state as ST8  # noqa: E402
 import om3_sprites as S7  # noqa: E402
@@ -184,7 +187,39 @@ class Moments(ST8.Moments):
         st["box"] = t >= self.talk()
         if st["box"] and "text" in st:
             st["talk"] = [q for q in st["text"] if q[0] in TALK_ROWS and q[2] & 0xFFF]
+        self.cages(st, t)
         return st
+
+    def cages(self, st, t):
+        """In the shaft the lifts' cages go out of the sprites into layer A, and whoever touches one stands behind or before the layer as the arcade draws him: before the cages, or
+        after them (their cells are a list of their own, and the arcade's order puts the back first). st["both"]: a type that would need both sides, a beam's and a cage's."""
+        st["sprites"] = None
+        if st["place"] != "shaft" or "lift" not in st["owners"]:
+            return
+        st["sprites"] = {k: list(st[k]) for k in ("objs", "owners", "behind", "grid")}
+        whole, objs = self.groups(t), self.run.trace[t]["objs"]
+        typ = {ow: (objs.get(int(ow[1:])) or {}).get("type") for ow, _ in whole if ow and ow[0] == "o"}
+        lift = [(i, ST5.box([c])) for i, (ow, cs) in enumerate(whole) if ow == "l" for c in cs]
+        beam = [(i, ST5.box([c])) for i, (ow, cs) in enumerate(whole) if typ.get(ow) in ST8.GRID for c in cs if self.drawn(c[0])]
+        side = {}
+        for i, (ow, cs) in enumerate(whole):
+            if ow == "l" or typ.get(ow) in ST8.GRID:
+                continue
+            bs = [ST5.box([c]) for c in cs if self.drawn(c[0])]
+            for k, at in (("cage", lift), ("beam", beam)):
+                side.setdefault(ow, {}).setdefault(k, set()).update(j > i for j, a in at if any(ST5.touch(b, a) for b in bs))
+        keep = [k for k, ow in enumerate(st["owners"]) if ow != "lift"]
+        for k in keep:
+            ow = st["owners"][k]
+            here = side.get(ow, {"cage": set(), "beam": set()})
+            if here["cage"]:
+                self.rules[("the cages", typ.get(ow) if typ.get(ow) is not None else ow[0], "behind them", *sorted(here["cage"]))] += 1
+                if len(here["cage"] | here["beam"]) > 1:
+                    st["both"].append(str(typ.get(ow) if typ.get(ow) is not None else ow[0]) + " at a cage and a beam")
+                st["behind"][k] = True in here["cage"]
+        st["grid"] = st["grid"] + [["cage", x, y, 1] for (n, x, y, f), o in zip(st["objs"], st["owners"]) if o == "lift"]
+        for f in ("objs", "owners", "behind"):
+            st[f] = [st[f][k] for k in keep]
 
     def talk(self):
         """The first tick with the talk's box on the picture (step ot1's rule: the front layer has it from then to the round's end)."""

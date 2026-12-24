@@ -8,7 +8,7 @@
 ; blanks before it, and the old and the new picture are the same dots in the same bank (format.md 4.3), so none can come half.
 ;
 ;            layer A (bank; scroll)                                      layer B (bank 0; scroll)
-; 0 shaft    beams, spike (1; the camera)                                the ring of the shaft's rows, columns 0-31 (the camera)
+; 0 shaft    beams, spike, the lifts' cages (1; the camera)              the ring of the shaft's rows, columns 0-31 (the camera)
 ; 1 row      the front, bank 0 (0; the camera)                           the same; from the camera's x 320 on the city, columns 32-63 (a quarter of the way)
 ; 2 fight    ED-209 (3; 258, 36)                                         one picture, front and city in one, columns 32-63 (256, 4)
 ; 3 after it the front again (0; the camera)                             the city
@@ -47,6 +47,9 @@ m9_bk:     equ X55_m9_bk
 m9_ow:     equ X55_m9_ow
 m9_t0:     equ X55_m9_t0
 m9_hit:    equ X55_m9_hit
+m9_cg:     equ X55_m9_cg
+m9_cm:     equ X55_m9_cm
+m9_cs:     equ X55_m9_cs
 m9_rob55:  equ X55_m9_rob55
 m9_ask:    equ X55_m9_ask       ; (msx/v9k/v9ram7.inc)
 M4_AR:     equ X55_M4_AR        ; (msx/v9k/v9ram4.inc)
@@ -55,7 +58,9 @@ e5_on:     equ X55_e5_on
 
         include "T9_pens.inc"   ; the windows' black pens
 M9_LTILE:  equ 5                ; a row of tiles in the queue: two rows of 64 bytes (msx/v9k/v9ram8.inc's measure: 0.2 + 0.0305 lines a byte, each),
-M9_LCITY:  equ 6                ;   the city's column: 20 rows of 2
+M9_LCITY:  equ 6                ;   the city's column: 20 rows of 2,
+M9_LCAGE:  equ 6                ;   a lift's cage: 11 rows of 10; the row that it leaves: 1
+M9_CMAR:   equ 40               ; the lines before the window at which a cage is written, and behind it, wiped (the camera's fastest: 8 a picture)
 M9_MEN:    equ 40               ; bank 3 is the two men's for these ticks of the fight (33 at the least: the kidnapper's last pixel; 48 at the most: its first one)
 M9_MAPA:   equ 8000h            ; V9H9's first bank at 8000h
 
@@ -316,7 +321,11 @@ n9p11:
         ld a,(m9_pt)
         cp 2
         jr nc,n9p12
-        call n9_gr              ; the beams and the spike
+        xor a                   ; the lifts' cages: what this picture needs,
+        call n9_cg
+        call n9_gr              ; the beams and the spike,
+        ld a,M9_CMAR            ; the cages that come soon or have gone
+        call n9_cg
         ld de,(m8_qp)
         call n9_rg              ; the shaft's rows
         call n9_fr              ; the front's
@@ -582,11 +591,214 @@ n9_c33q: db 128+20, 2           ; an entry of the queue: 20 rows of one name
         error "msx/v9k/v9pic9.asm: the city's column is not 20 names"
         endif
 
+; --- the lifts' cages (ot3: build/archive/ot3/format.md 0, 4.3, 9), 11 rows of 5 names of layer A over the whole shaft, by LF_RAM. A cage counts as on the window
+; while its box touches it; what a picture needs, a cage that moves (the ridden one with it), one that comes and the last one's end when the wall takes the
+; layer, goes into that picture's blank before anything else. The same again behind the beams, A lines further out: a cage is written before it comes, and wiped
+; when it is that far away (the ring's rows come round after 512 lines). On the top row lift 7's is a sprite (msx/v9k/v9pic8.asm m8_cag)
+n9_cg:  ld (m9_cg),a
+        ld ix,LF_RAM
+        ld iy,m9_cs
+        ld bc,7*256+1           ; C = the lift's bit in m9_cm
+n9z1:   push bc
+        call n9_c1
+        pop bc
+        ld de,LF_LEN
+        add ix,de
+        inc iy
+        sla c
+        djnz n9z1
+        ret
+n9_c1:  ld a,(m9_cm)
+        and c
+        ld b,a                  ; B = not 0: it stands in layer A, by (IY)
+        ld a,(m9_pt)
+        or a
+        jp nz,n9z6
+        bit 7,(ix+0)
+        jp z,n9z6
+        ld a,(ix+4)             ; HL = the camera's y from the middle of those that show it (its y & 0FFF8h less 327 to less 29)
+        and 0F8h
+        ld e,a
+        ld d,(ix+5)
+        ld hl,(cam_y)
+        or a
+        sbc hl,de
+        ld de,178
+        add hl,de
+        bit 7,h
+        jr z,n9z2
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+n9z2:   ld a,h
+        or a
+        jp nz,n9z5
+        ld a,(m9_cg)
+        add a,149
+        cp l
+        jp c,n9z5
+        ld a,(ix+5)
+        rrca
+        ld a,(ix+4)
+        rra
+        ld e,a                  ; E = its new place
+        ld d,0                  ; D = what it leaves: 0 nothing, 1 its first row (it goes down), 2 its last one, 3 all
+        ld a,b
+        or a
+        jr z,n9z3               ; (it comes)
+        ld a,(iy+0)
+        cp e
+        ret z                   ; (it stands still)
+        rrca
+        rrca
+        and 63
+        ld h,a
+        ld a,e
+        rrca
+        rrca
+        and 63
+        sub h
+        and 63
+        jr z,n9z3
+        inc d
+        dec a
+        jr z,n9z3
+        inc d
+        cp 62
+        jr z,n9z3
+        inc d
+n9z3:   ld a,d                  ; its lines: the box, the row, the box that it leaves
+        ld hl,n9_cln
+        add a,l
+        ld l,a
+        jr nc,n9z4
+        inc h
+n9z4:   ld a,(hl)
+        push bc
+        call n9_tim
+        pop bc
+        ret c                   ; (no time in this blank: with the next picture)
+        ld hl,m9_cm
+        ld a,(hl)
+        or c
+        ld (hl),a
+        ld a,(iy+0)             ; A = where it stood
+        ld (iy+0),e
+        push de
+        ld hl,n9_cage+4*N9_CAGEB        ; (empty names)
+        dec d
+        jp m,n9z8
+        jr z,n9z7
+        add a,40                ; (its last row: ten under the first)
+        dec d
+        jr z,n9z7
+        sub 40
+        call n9_box
+        jr n9z8
+n9z7:   call n9_crw
+        ld b,1
+        call n9_cen
+n9z8:   pop de
+        ld hl,n9_cage
+        ld bc,N9_CAGEB
+        ld a,e
+        and 3
+        jr z,n9z10
+n9z9:   add hl,bc
+        dec a
+        jr nz,n9z9
+n9z10:  ld a,e
+        jr n9_box
+n9z5:   ld a,(m9_cg)            ; off the window
+        or a
+        ret z
+n9z6:   ld a,b
+        or a
+        ret z
+        ld a,M9_LCAGE
+        push bc
+        call n9_tim
+        pop bc
+        ret c
+        ld a,c
+        cpl
+        ld hl,m9_cm
+        and (hl)
+        ld (hl),a
+        ld a,(iy+0)
+        ld hl,n9_cage+4*N9_CAGEB
+n9_box: call n9_crw             ; A = a place, HL -> 55 names: into the queue at (m8_qp), in two entries where the ring's end is in between
+        ld b,N9_CAGEH
+        cp 64-N9_CAGEH+1
+        jr c,n9_cen
+        ld c,a
+        ld a,64
+        sub c
+        ld b,a
+        ld a,c
+        push bc
+        call n9_cen
+        pop bc
+        ld a,N9_CAGEH
+        sub b
+        ld b,a
+        xor a
+n9_cen: push hl                 ; an entry: B rows of the lift IX's five names from the row A on, HL -> them (past them)
+        ld hl,(m8_qp)
+        ld c,a
+        ld a,b
+        or 80h
+        ld (hl),a
+        inc hl
+        ld (hl),2*N9_CAGEW
+        inc hl
+        ld a,(ix+2)             ; twice its column, (x - 272) / 8
+        sub 272-256
+        rrca
+        rrca
+        and 3Eh
+        srl c
+        jr nc,n9z11
+        or 80h
+n9z11:  ld (hl),a
+        inc hl
+        ld a,c
+        or 0C0h
+        ld (hl),a
+        inc hl
+        ex de,hl
+        pop hl
+        ld a,b                  ; ten bytes a row
+        add a,a
+        ld c,a
+        add a,a
+        add a,a
+        add a,c
+        ld c,a
+        ld b,0
+        ldir
+        ld (m8_qp),de
+        ret
+n9_cln: db M9_LCAGE, M9_LCAGE+1, M9_LCAGE+1, 2*M9_LCAGE
+n9_crw: rrca                    ; A = a place: the row of the box's first names
+        rrca
+        and 63
+        sub 10
+        and 63
+        ret
+        if (N9_CAGEW != 5) | (N9_CAGEH != 11) | (N9_CAGEB != 110) | (4*(118+0)+60 > 533)
+        error "msx/v9k/v9pic9.asm: the cages' names are not 11 rows of 5, or the queue has no room for four and a beam"
+        endif
+
 ; --- the beams $18 and the spike $17 (msx/fighters.inc's records 3 to 5, 10 to 12, 35 to 37 and 16), names of layer A in the shaft: each by itself, when its
 ; picture changes. A group counts while the camera's y is where the window shows its rows as its own; off it, above and under, it is wiped at once, long before
 ; its rows are on the window again. A picture sends no more of them than its blank has lines for: the rest comes with the next one, the group that had to wait
 ; first
-n9_gr:  xor a
+n9_gr:  ld a,(m9_pt)            ; (in the shaft everybody from the grenades on stands behind layer A; on the top row it is the wall: nobody does)
+        xor 1
         ld (m8_bh),a
         ld a,(m8_gi)
         ld c,a                  ; C = the group
@@ -688,9 +900,6 @@ n9h10:  ld a,(hl)
         djnz n9h10
         ld (m8_qp),de
 n9h9:   pop bc
-        ld a,(m8_bh)            ; (what stands there from this picture on)
-        or (iy+0)
-        ld (m8_bh),a
         inc iy
         inc c
         ld a,c
@@ -703,11 +912,6 @@ n9h9:   pop bc
         ld c,a
         dec b
         jp nz,n9h1
-        ld a,(m9_pt)            ; (on the top row the layer is the wall: nobody stands behind it)
-        or a
-        ret z
-        xor a
-        ld (m8_bh),a
         ret
 n9_ff:  ld l,a                  ; A = a fixed fighter's record: A = its picture, 0 when it is not there (BC, HL spent)
         ld h,0

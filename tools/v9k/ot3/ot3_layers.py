@@ -12,7 +12,7 @@ Layer B's 64 x 64 names (world row r, y = 256 + 8 r, stands in name row (r + 32)
 - columns 32-63, which the shaft never shows, hold from the set-up on what the top row needs: in name rows 40-59 THE CITY (x 336-591: column = x / 8 - 10;
   its last column, x 592-599, falls on column 0 and is written in the fight), in name rows 0-27 THE PICTURE, front and city in one at the fight's
   camera, cut on the city's grid, so that its first dot is the window's first.
-Layer A: in the shaft the beams and the spike (round 8's pictures, bank 1); on the top row the front (bank 0), column = (x - 256) / 8 and 63: x 512-767
+Layer A: in the shaft the beams and the spike (round 8's pictures) and the lifts' cages (cages()), bank 1; on the top row the front (bank 0), column = (x - 256) / 8 and 63: x 512-767
 in columns 32-63 from the set-up on, x 256-511 when he is up there, x 768-1023 in their place in the fight; in the fight the robot, in name rows 0-31.
 
 The maps go by tiles of 2 x 2 names, blocks of 16 tiles a row."""
@@ -29,6 +29,8 @@ J, V = C.J, C.V
 B_MOST = 640                                    # layer B's patterns at the most: rows 0-9 of its half
 A_ROW, A_ROW_N = 4096, 256                      # the top row's front in layer A's half: from this number on (row 64), four rows
 TALK_AT = 4352                                  # the talk's letters: row 68
+CAGE_AT = 4416                                  # the lifts' cages: rows 69 and 70
+CAGE_W, CAGE_H, CAGE_DX, CAGE_DY = 5, 11, -15, -79            # a cage's box in names; its corner (32 x 80 dots) from the lift's place
 R0 = 4                                          # the first world row that the top row's window shows (y 288; 0-3 lie over it, always)
 CITY = (336, 320, 34, 20)                       # x, y, names across, names down: what the panes ever show of it, and a column of the last tile more
 CITY_COL = 10                                   # its column in layer B = x / 8 - this
@@ -89,6 +91,24 @@ def talk(fit):
     return {"codes": codes, "pats": out, "ent": {p: ent[p] for p in TEXT_PENS}}
 
 
+def cages(bk):
+    """The lifts' cages as names of layer A: {"img": its 80 x 32 entries of bank 1, those of its sprite record; "pats": the patterns, "names": by phase (4 x 11 x 5, 0 the
+    empty one, k + 1 the k-th pattern)}. A lift's x is 0 modulo 16, its y even: the corner stands at dot 1 of its first column and, by the phase (y & 7) / 2, on line 1, 3, 5
+    or 7 of its first row."""
+    img = np.zeros((80, 32), np.uint8)
+    for px, bank, fl, ox, oy in bk.recs[bk.named["CAGE"][0]]:
+        assert bank == 1 and not fl
+        for y, x in zip(*np.nonzero(px)):
+            assert img[oy - CAGE_DY + y, ox - CAGE_DX + x] == 0, "two pieces of the cage on one dot"
+            img[oy - CAGE_DY + y, ox - CAGE_DX + x] = px[y, x]
+    pats, names = {bytes(64): 0}, []
+    for phase in range(4):
+        box = np.zeros((8 * CAGE_H, 8 * CAGE_W), np.uint8)
+        box[2 * phase + 1:2 * phase + 81, 1:33] = img
+        names.append(put(pats, box))
+    return {"img": img, "pats": LY8.array(pats)[1:], "names": np.stack(names)}
+
+
 def build(fit, bk):
     front, city, hole = fit["front"], fit["city"], fit["hole"]
     pats = {bytes(64): 0}
@@ -122,7 +142,7 @@ def build(fit, bk):
     n1 = len(tab)
     pA, gr = LY8.grid(bk)
     L = {"pats": LY8.array(pats), "counts": {"row": n_row, "front": n_front, "with the city": n_city, "all": len(pats), "tiles": n1}, "nS": nS, "nR": nR, "nC": nC, "nP": nP,
-         "tab": tab, "maps": maps, "patW": LY8.array(pA), "grid": gr, "gridbox": LY8.GRID, "talk": talk(fit)}
+         "tab": tab, "maps": maps, "patW": LY8.array(pA), "grid": gr, "gridbox": LY8.GRID, "talk": talk(fit), "cage": cages(bk)}
     check(L, fit)
     return L
 

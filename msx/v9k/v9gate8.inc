@@ -246,6 +246,38 @@ g5hld:  ld a,(G8_FB)            ; his floor held for this tick
 g5no:   or a
         ret
 
+g8_lf0: ld a,(r_f236)           ; (oc4; j5i_lf) a jump off a lift lets go of it on both sides ($18CEC); the port's lift kept its own bit, and at a stop
+        bit 4,a                 ; it put his y back on its floor as long as he was over it (MAME n8l 3341)
+        jr nz,g8lf2
+        ld hl,LF_RAM
+        ld de,LF_LEN
+        ld a,(lf_n)
+        ld b,a
+g8lf1:  res 4,(hl)
+        add hl,de
+        djnz g8lf1
+g8lf2:  ld a,(st_map)           ; and his distance from a lift to his right comes out one short (msx/lift_far.asm lf_dx: the borrow of its first
+        cp 7                    ; subtraction): he took it at 16 px, the arcade's at 15 (MAME n8p 2309). His x is one less there while they
+        jr z,g8_lft             ; tick: left of 288, and from 512 left of 736 (map 6's two columns; on map 7 the subtraction itself is mended:
+        ld hl,(rx)              ; msx/v9k/v9gate5.asm r7_neg)
+        ld a,h
+        dec a
+        ld a,l
+        jr nz,g8lf3
+        cp 288-256
+        jr g8lf4
+g8lf3:  dec h
+        dec h
+        jr nz,g8_lft
+        cp 736-512
+g8lf4:  jr nc,g8_lft
+        ld hl,rx
+        dec (hl)
+        call g8_lft-RS5_43
+        ld hl,rx
+        inc (hl)
+        ret
+
 g8_lft: ld a,FAR2_BANK          ; (oc8; j5i_lf) msx/robocop.asm lift_w for this map, which always has lifts: their tick in this page (msx/v9k/v9rul8.inc),
         call mapa               ; FAR2 at A000h behind it, as that leaves it
         ld a,FAR29_BANK

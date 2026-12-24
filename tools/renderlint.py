@@ -37,7 +37,7 @@ MODULES = {
     'M': 'field crates fighters.inc far23 cgmeet.inc rjcmeet.inc far9 far13 far15 far17 far10 far16 far24 far2 far3 '
          'rtext m1far boss4 boss5 boss6 crane van ed209 hud far27',
     'L': 'robocop knock st3 pground_far shots weapons enemies obj01 bullets thrower bike bike2 ed25 kid27 kid27e '
-         'kid27.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12 far40 far44 far48 far52 gren4 arrest9k'}
+         'kid27.inc e5_eq.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12 far40 far44 far48 far52 gren4 arrest9k'}
 CLASS = {(n if n.endswith('.inc') else n + '.asm'): c for c, ns in MODULES.items() for n in ns.split()}
 KEPT, ROUTINED = set('LSTP'), set('MP')
 FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',
@@ -47,6 +47,7 @@ FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',
        'sih7': 'R',        # (om2) and its map 5 part
        'x_game_init': 'R', # (oc2) a game's start: the renderer's as before, now that the jump to x_gi_d7 cuts its first part from the rest
        'x_gi_d7': 'R',     # (oc2) its test keys 7 and 8, in msx/far2.asm's end
+       'x_gi_d0': 'R',     # (ote) and the 0 key behind them
        'x_b5_vt': 'K',     # (om2) map 5's boss comes: his pictures' set-up in it is the MSX2 edition's alone (if V9K == 0)
        'ffh1': 'K',        # (om4) his shot on a turret or a spike: it reads the record's place (FF_REC) for the marks of weapons 2 and 3
        'nim_rom': 'K',     # (hr1) the neutral interrupt routine (msx/far19.asm): it reads S#0 and returns; nim_on copies it

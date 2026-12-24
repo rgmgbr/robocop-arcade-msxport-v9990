@@ -27,7 +27,7 @@ FAR = labels(PRE + ".far51.labels") if PRE and Path(PRE + ".far51.labels").exist
 if "g8_cnt" not in FAR:
     PRE = None                                                              # (a build from before this step)
 SIM = (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")) and importlib.util.find_spec("numpy")
-PAGE = 0x7000                                                               # the rules' page has FAR51's code at 2000h on (msx/v9k/v9rul8.inc RS5_43)
+PAGE = int(re.search(r"(?m)^RS5_43:\s+equ\s+(\w+)h", (ROOT / "msx/v9k/v9rul8.inc").read_text())[1], 16)      # how much lower FAR51's code runs in the rules' page
 FLOORS = (1247, 1135, 1007, 879, 751, 623)
 EMPTY = {1: 9, 2: 9, 3: 9, 4: 6, 5: 6, 6: 6}                                # an empty floor in the walk: POWER's five are sprites on 1F to 3F alone (step oc7)
 PICKUPS = {3: ((0, 3),), 4: ((1, 4), (2, 4)), 6: ((3, 2), (4, 4))}          # by floor: the solids on people's lines, (number, sprites a line)

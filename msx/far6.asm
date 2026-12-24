@@ -229,7 +229,7 @@ x_ty_spawn:                     ; (en_spawn's end, IX -> its record at 8000h, B 
 ; 1-7 (1: o1_new; maps 3 and 5 keep stage 1's ways until their own steps)
 o1_maps:
         if M6_ON                ; (M6a5b: only with map 6 in the ROM; without it main's code byte for byte)
-        db 0, 1, J5B, 1, 1, 1, 0        ; (F7a: map 4 on map 2's rules; F10a: map 5; M6a: map 6, its doorways' thugs; nf5: map 3)
+        db 0, 1, J5B, 1, 1, 1, J8B      ; (F7a: map 4 on map 2's rules; F10a: map 5; M6a: map 6, its doorways' thugs; nf5: map 3; ot4: map 7 in FAR52)
         else
         db 0, 1, J5B, 1, 1, 0, 0
         endif
@@ -382,11 +382,18 @@ x_ty_ai:                        ; (x_ai3's end) its tick
 
         if J4B | J5B
 td_boom:                        ; (jy5; x_ty_death, the script's first step: the kill's own tick) map 4's trooper $08 and slab
-        ld a,(st_map)           ; $12: the explosion their script starts with ($5098 F2; MAME j4h 1412, j4s 1796) in the
-        cp 4-J5B+2*J7B+3*J8B    ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
-        ret nz                  ; 2 ticks after: td_08). en_svf bit 7: msx/far10.asm o8_dead asks no other. DE kept
+                                ; $12: the explosion their script starts with ($5098 F2; MAME j4h 1412, j4s 1796) in the
+                                ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
+                                ; 2 ticks after: td_08). en_svf bit 7: msx/far10.asm o8_dead asks no other. DE kept
+        ld a,(st_map)
+        cp 4-J5B+2*J7B+3*J8B
+        if J8B                  ; (ot4: one copy for maps 6 and 7)
+        ret c
+        else
+        ret nz
+        endif
         ld a,(en_type)          ; (nf5: map 3's slab, and its clamp $13 at (0, -24): msx/far17.asm o13_dead by the same bit)
-        if J8B                  ; (oc4: map 6's robot $1C alone, at (0, 0))
+        if J8B                  ; (oc4: maps 6 and 7's robot $1C alone, at (0, 0))
         ld hl,0
         cp 01Ch
         ret nz
@@ -3176,7 +3183,11 @@ w1i_go:                         ; (shot_hit's sth_pb, through its call) IX -> hi
         ld hl,shot_boxes        ; that sth1b's add hl,de gives its box list's pointer: weapon 1's own on map 2
         ld a,(st_map)
         cp 2+2*J4B+J5B+2*J7B+3*J8B      ; (jy5: the junk yard's copy, FAR40's, on map 4; nf5: FAR44's, on map 3; om4: FAR48's, on map 5; oc4: FAR52's)
+        if J8B                  ; (ot4: maps 6 and 7)
+        jr c,w1i_off
+        else
         jr nz,w1i_off
+        endif
         ld a,(ix+0)
         sub 16
         cp 16

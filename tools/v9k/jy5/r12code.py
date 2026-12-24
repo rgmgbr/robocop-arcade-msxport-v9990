@@ -131,8 +131,9 @@ NEVER = [
     ("far7", "sih5", 5, 19, "msx/far7.asm: map 3's slots, bytes and places at its set-up, behind the jump by which every other map leaves (nf2, nf5)"),
     # (oc6) the number of a bank of map 6's: the Makefile gives it, and it moves with what else goes into the ROM
     # and, since ot0, its place in that bank (its grid stands with what follows it: tools/mkrom.py --joined)
-    ("far4", "ms_tab", 21, 3, "tools/mkrom.py's table of the maps' figures: the bank and the address of map 6's grid"),
-    ("far19", "sd_tab", 12, 3, "tools/mkrom.py's table of the solids: the same bank, their address"),
+    # (ot2, 2026-12-23) and map 7's row behind it, in both tables: rounds 1 and 2 read their own rows alone (marks on the ROM: a set-up and two games each)
+    ("far4", "ms_tab", 21, 7, "tools/mkrom.py's table of the maps' figures: the bank and the address of map 6's grid, and map 7's row"),
+    ("far19", "sd_tab", 12, 6, "tools/mkrom.py's table of the solids: maps 6 and 7's rows, a bank and an address each"),
     ("far7", "sih7", 12, 1, "msx/far7.asm: FAR51's bank, map 6's gate (every other map leaves a byte later: the code around it is compared)"),
     # (ot0) the number of FAR35's bank, the way of map 4 and those after it: rounds 1 and 2 leave before each of them (cp 3, jr c or ret c), page 0's is no routine of theirs
     ("far7", "x_rt_intro", 13, 1, "msx/rtext.asm: FAR35's bank, a later round's text"),
@@ -142,7 +143,16 @@ NEVER = [
     # (oc5) the last fight of round 8 alone runs them: tools/v9k/sim/chance.py --as, 12 games of rounds 1, 2, 4, 5, 6 and 7 beside the build before
     ("far29", "j29_init", 0, 9, "msx/far29.asm: the three entries of map 6's two robots"),
     ("far29", "x_b6_init", 0, 0xA823 - 0xA027, "msx/boss6l.asm: their rules, up to its B6L_END, where restart's clear (which every round runs) stands"),
+    # (ot2, 2026-12-23) map 7's own entries, and the place of the lifts' table (BY_NAME holds what it says of maps 1 and 2)
+    ("far29", "j29_lft", 0, 24, "msx/far29.asm: the entries of the lifts, the cages and map 7's kidnapper"),
+    ("far29", "x_lift_init", 26, 2, "msx/lift_far.asm: the address of lf_tab"),
 ]
+
+# a bank of which rounds 1 and 2 run nothing behind this place (label, offset): not compared from there on, so it may grow or shrink. FAR29: restart's clear and
+# the lifts' set-up up to its ret z, by which a map without a lift leaves (marks on the ROM, ot2: a set-up and two games of each round)
+LAST = {"far29": ("x_lift_init", 35)}
+# (segment, label, size): what they read behind it, compared by its name, and the place (label, offset) of the word that names it
+BY_NAME = [("far29", "lf_tab", 4, "x_lift_init", 26)]                           # maps 1 and 2 have no lift: two words of 0
 
 
 def kind(pre):
@@ -180,7 +190,11 @@ def masked(pre, n, rec):
     d = seg(pre, n)
     if d is None or len(d) < rec["len"]:
         return None
-    d, lab = bytearray(d[:rec["len"]]), {name: at for at, name in labels(pre, n)}
+    lab = {name: at for at, name in labels(pre, n)}
+    for name, size, by, off in [v[1:] for v in BY_NAME if v[0] == n]:
+        if name not in lab or by not in lab or any(d[lab[name]:lab[name] + size]) or d[lab[by] + off] + 256 * d[lab[by] + off + 1] != lab[name] + BASE.get(n, 0xA000):
+            return None
+    d = bytearray(d[:rec["len"]])
     for name, off, size in rec["not"]:
         if name not in lab:
             return None
@@ -202,7 +216,7 @@ def check(pre, data=None):
     for n, rec in data.items():
         d = masked(pre, n, rec)
         if d is None:
-            bad.append(f"{n}: missing, shorter than {rec['len']} bytes, or a label gone")
+            bad.append(f"{n}: missing, shorter than {rec['len']} bytes, a label gone, or what BY_NAME asks for not so")
             continue
         at = [i * PART for i, (x, y) in enumerate(zip(parts(d), rec["parts"])) if x != y]
         if at:
@@ -214,6 +228,8 @@ def put(old, new, plain):
     data = {"d4": {}, "plain": {}}
     for n in SEGS:
         a, b = seg(old, n), seg(new, n)
+        if n in LAST:
+            a = a[:dict((name, x) for x, name in labels(new, n))[LAST[n][0]] + LAST[n][1]]
         if a is None or b is None or len(b) < len(a):
             raise SystemExit(f"{n}: missing, or shorter than the old one")
         lab, rec = labels(new, n), {"len": len(a), "not": []}
