@@ -164,7 +164,7 @@ class Clock(unittest.TestCase):
 
 @unittest.skipUnless(DATA, "no numpy, or no arcade set, program and palette")
 class Letters(unittest.TestCase):
-    """the sprites' rows (mkv9end.py letters) with the patterns that take turns, as msx/v9k/v9end.asm ez_cel writes them: one of a line's twelve half ones a picture, frames 2 to 7 of the 32 of a row,
+    """the sprites' rows (mkv9end.py letters) with the patterns that take turns, as msx/v9k/v9end.asm ez_cel writes them: one of a line's six halves a picture, frames 2 to 7 of the 32 of a row,
     nine rows below the window's top one"""
     def shown(self, a, own, rows, pats, n, ahead=9):
         """the faults: a sprite in the window with another line's pattern (or one not written yet)"""

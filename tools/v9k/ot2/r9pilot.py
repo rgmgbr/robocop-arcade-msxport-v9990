@@ -290,10 +290,13 @@ class Course9(Course8):
 
 
 def after(c, sec, out=None, name=""):
-    """what comes after the round, a line at each change of the game's state; with OUT a picture each 2 s"""
+    """what comes after the round, a line at each change of the game's state; with OUT a picture each 2 s. The arcade's ending (step ote: st_map 0FFh) does not count into SEC"""
     m, last, end, k = c.m, None, c.m.t + sec, 0
+    cap = end + 110
     while m.t < end:
         m.run(0.1)
+        if m.peek("st_map") == 0xFF and m.t + sec < cap:
+            end = m.t + sec
         s = tuple(m.peek(q) for q in ("st_map", "st_round", "flow", "front_mode", "V9_HOLD", "mus_q", "lives"))
         if s != last:
             c.log.append(f"{m.t - end + sec:6.1f} s after: map {s[0]}, round {s[1]}, flow {s[2]}, front {s[3]}, hold {s[4]}, tune asked {s[5]}, {s[6]} lives, score {score(m)}")

@@ -9,7 +9,7 @@ wrong input, and must refuse it.
 - the lift asks nobody of the V9938's any more (msx/lift_far.asm CG_HLD): with rubbish there it goes up;
 - played in the small machine (tools/v9k/sim): the 9 key and round 8's end lead to the start's place with thirty ticks a second, by round 8's end under the arcade's text, with the score, the lives and
   the energy; page 0 is the same by both ways and after another round; the pilot (tools/v9k/ot2/r9pilot.py) goes up the seven lifts, ED-209 comes a tick after the boss point, its tune at + 63, the
-  camera stands at 515 to the 123rd tick after its energy is 0; the kidnapper, the president, the talk; then no jingle, no shutter, no text, no points: the name entry and the front, a new game; he comes
+  camera stands at 515 to the 123rd tick after its energy is 0; the kidnapper, the president, the talk; then no jingle, no shutter, no text, no points: the ending, its points, the name entry and the front, a new game; he comes
   back where he died, on the long lift, in the fight and beside the president; F5 on a cheat build goes from round 8 into 9 and from 9 to the way out."""
 import importlib.util
 import re
@@ -328,8 +328,13 @@ class Played(unittest.TestCase):
             m.run(0.02)
             got = max(got, self.P.score(m) - had)
             seen.append(m.peek("st_round"))
-        self.assertEqual((got, m.peek("st_map")), (0, 0))                   # (no points: they are the ending's; the front or the name entry)
+        self.assertEqual((got, m.peek("st_map")), (0, 0))                   # (no points yet: they are the ending's)
         self.assertEqual(max(seen, default=9), 9)
+        rec = self.b.far(34)["m2_rec"]                                      # the ending (tests/test_ote.py), then the name entry with its points
+        m.stop_at(rec, self.b.g["FAR34_BANK"])
+        self.assertIsNotNone(m.run(110.0))
+        m.go_on(rec)
+        self.assertEqual(self.P.score(m) - had, 270000)
         self.P.after(c, 45.0)
         self.P.newgame(c)
         self.assertFalse(c.bad, c.log[-2:])
