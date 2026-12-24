@@ -334,10 +334,10 @@ class Ring(unittest.TestCase):
 
     def test_a_voice_goes_with_the_musics_tick(self):
         """(msx/opl4/oki.asm ok_play) the OPL4's phrases: none at the VBL, all in the tick right after it, before the tune's own, in their order; what is not
-        the OPL4's stays the SCC's: a shot, a voice without wave RAM, $4B with 128 KiB of it"""
+        the OPL4's stays the SCC's: a shot, a voice without wave RAM. (ots: $4B is the OPL4's with 128 KiB of it too, in $4F's place: tests/test_ots.py)"""
         L = self.b.lab
         slot = lambda cmd: self.b.rom[L["SND_BANK"] * 8192 + L["oki_tab"] - 0x8000 + cmd - 0x3E] >> 6                                       # noqa: E731
-        for opl, asked, want, scc in ((0x0A, (0x3E, 0x0A, 0x46, 0x48), (0x3E, 0x46, 0x48), 1), (0x0A, (0x4B,), (0x4B,), 0), (0x06, (0x4B, 0x3E), (0x3E,), 1),
+        for opl, asked, want, scc in ((0x0A, (0x3E, 0x0A, 0x46, 0x48), (0x3E, 0x46, 0x48), 1), (0x0A, (0x4B,), (0x4B,), 0), (0x06, (0x4B, 0x3E), (0x4B, 0x3E), 0),
                                       (0x02, (0x3E,), (), 1), (0x0A, (0x63, 0x50), (), 1)):
             with self.subTest((opl, asked)):
                 c = ring.Ear(self.b, [])

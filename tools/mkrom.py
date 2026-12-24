@@ -73,6 +73,8 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
   B7BFh it reads on from A000h of the bank after). Its last bytes stand at the start of a bank that a room keeps for a --blobtail, empty but for that
   tail; the rest at the end of what can be played (A000h-B7BFh) of FARn, a --fill, which takes the bank before for it (what stood there takes FARn's).
   FARn's code stays under it, and may go on from B800h (ds 0B800h-$). NAME_BANK, NAME_AT: its first byte's place. NAME=file: the start of the kept bank alone.
+- (ots) --behind NAME=HOST:file: sounds of the same player's, from the end of what is played of HOST's last bank on (HOST: a --fill of data) and whole through a bank of their own
+  right behind it, 6,080 bytes, which HOST's place then takes with its own. NAME_BANK, NAME_AT: the first byte's place. mkrom stops when HOST's data reach there.
   (oc2) A later map that is played again without its old place: its grid and its list as --fill M<n>=.../map<n>_map.bin (which this tool has just
   written) and S<n>=.../spawn<n>.bin, so that nothing of the rounds before moves; its rows in the tables are then the played maps'.
 - (oc0) --farout 13,21: far banks left out until their round comes (as --far - in their places; FAROUT13 1 in rom.inc for the code that must know), and
@@ -842,6 +844,18 @@ def place_span(n: int, heads: dict, at: dict, left: set, far: str | None, single
     raise ValueError(f"{n} bytes; the kept banks' empty starts: " + (", ".join(f"{b}: {k}" for b, k in sorted(heads.items())) or "none") + f"; before them no bank for {far or 'the rest'}")
 
 
+def place_behind(name: str, n: int, host: str, at: dict, files: dict):
+    """(ots) --behind: (the first byte's bank, its offset there, how many bytes stand in that bank) for n bytes of sounds that end with a whole bank's playable part, right behind
+    HOST, a --fill (at: {name: bank}, files: {name: its file}). ValueError when HOST is none, or its data reach there."""
+    if host not in at or files[host][0] in "~!":
+        raise ValueError(f"--behind {name}={host}: no --fill of data of the name {host}")
+    size, first = Path(files[host]).stat().st_size, n - SFX_NEW
+    last, used = divmod(size - 1, BANK)
+    if not 0 < first <= SFX_NEW - used - 1:
+        raise ValueError(f"--behind {name}={host}: {n} bytes, {SFX_NEW} of them in a bank of their own: {host} leaves {max(0, SFX_NEW - used - 1)} of what is played of its last bank")
+    return at[host] + last, SFX_NEW - first, first
+
+
 def span_clear(far: str, code: bytes, off: int, name: str) -> None:
     """(om4s) --span: ValueError when FARn's code has a byte where the sound stands, off to B7FFh: it ends under it, or leaves it empty and goes on from B800h"""
     if off < len(code) <= SFX_NEW + SFX_PAD or any(code[off:SFX_NEW + SFX_PAD]):
@@ -1124,6 +1138,13 @@ def main(argv: list[str]) -> int:
         name, spec = argv[i + 1].split("=", 1)
         fname, path = spec.split(":", 1) if ":" in spec else (None, spec)
         spans_in.append((name, fname, Path(path)))
+        argv = argv[:i] + argv[i + 2:]
+    behind = {}                                 # (ots) --behind NAME=HOST:file: {HOST: (NAME, file)}, sounds over the end of a --fill's last bank and a bank of their own behind it
+    while "--behind" in argv:
+        i = argv.index("--behind")
+        name, spec = argv[i + 1].split("=", 1)
+        host, path = spec.split(":", 1)
+        behind[host] = (name, Path(path))
         argv = argv[:i] + argv[i + 2:]
     blob_tails = []                             # (m2g) --blobtail NAME=BLOB:file: data at the end of blob BLOB's last bank
     while "--blobtail" in argv:                 # (read at 8000h; NAME_BANK and NAME_AT in rom.inc), the blob's bytes
@@ -1509,6 +1530,7 @@ def main(argv: list[str]) -> int:
         for part, (i, j) in enumerate(zip(parts, parts[1:])):       # (ot0) as many parts as there are --thens, one after another
             held = {b for b in pool_left if late_b.get(b, 0) > part}
             items = [(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else Path(path).stat().st_size, name in zero64) for name, path in fills[i:j]]
+            items = [(name, n + BANK if name in behind else n, z) for name, n, z in items]       # (ots) a --behind's own bank
             for item in [t for t in items if t[0] in nexts]:        # (ot0) --next: its place is given, before the others look for theirs
                 to = place_next(item, nexts[item[0]], {n: (b, path.stat().st_size) for n, path, b in blob_at if n not in fill_to} |
                                 {n: (fill_to[n], Path(q).stat().st_size) for n, q in fills if n in fill_to and q[0] not in "~!"}, pool_left - held)
@@ -1525,6 +1547,7 @@ def main(argv: list[str]) -> int:
         for name, fname, path in spans_in:
             span_to[name] = place_span(path.stat().st_size, heads, fill_to, pool_left, fname, {n for n, q in fills if q[0] == "!"})
             heads.pop(span_to[name][0] + (span_to[name][2] < path.stat().st_size))
+        behind_to = {name: place_behind(name, path.stat().st_size, host, fill_to, {n: q for n, q in fills}) for host, (name, path) in behind.items()}
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
@@ -1906,6 +1929,7 @@ def main(argv: list[str]) -> int:
           f"{name}_BANK: equ {far_banks[[far_name(f, n) for n, f in enumerate(fars)].index(fname)]}",
           f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}")]
       + [ln for name, _, _ in spans_in for ln in (f"{name}_BANK: equ {span_to[name][0]}", f"{name}_AT: equ {0x8000 + span_to[name][1]}")]
+      + [ln for name, (b, o, _) in behind_to.items() for ln in (f"{name}_BANK: equ {b}", f"{name}_AT: equ {0x8000 + o}")]
       + [ln for name, bname, path in blob_tails for ln, in (
           [f"{name}_BANK: equ {blob_last_bank(bname)}"], [f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}"])]) + "\n" + "".join(
         path.with_suffix(".inc").read_text() for name, path in stubs_hi    # (jy2: M26's left out as the blobs' below)
@@ -2246,6 +2270,11 @@ def main(argv: list[str]) -> int:
             for at, part in span_pieces(b, o, n, data):
                 put_empty(image, at, part, f"--span {name}" + (f" ({fname})" if fname else ""))
             print(f"{name}: {len(data)} bytes, {n} from bank {b}'s {0x8000 + o:04X}h on" + (f" ({fname}'s end), {len(data) - n} at bank {b + 1}'s start" if n < len(data) else ""))
+        for host, (name, path) in behind.items():       # (ots) the sounds behind a --fill
+            data, (b, o, n) = path.read_bytes(), behind_to[name]
+            for at, part in span_pieces(b, o, n, data):
+                put_empty(image, at, part, f"--behind {name} ({host})")
+            print(f"{name}: {len(data)} bytes, {n} from bank {b}'s {0x8000 + o:04X}h on ({host}'s end), {len(data) - n} in bank {b + 1}")
         for name, path in tail_in:              # (nf0) the streams over the ends of the effects' banks
             data = Path(path).read_bytes()
             for at, k, n in tail_pieces(*tail_to[name]):

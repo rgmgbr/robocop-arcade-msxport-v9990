@@ -52,12 +52,12 @@ class Startup(unittest.TestCase):
     def test_the_load(self):
         chip = startup.run(built(), phrases=False)[0]
         self.assertEqual(startup.runs(startup.registers(chip.w)), standard())
-        self.assertEqual(bytes(chip.ram[0xF8:0xFC]), b"OKI\x12")
+        self.assertEqual(bytes(chip.ram[0xF8:0xFD]), startup.SIGN + bytes([startup.LAST]))
         for i in range(18):                             # each header: 8 bits, its data past the headers, its loop on the last byte, a quiet one
             h = chip.ram[12 * i:12 * i + 12]
             at, loop, end = h[0] << 16 | h[1] << 8 | h[2], h[3] << 8 | h[4], (h[5] << 8 | h[6]) ^ 0xFFFF
             self.assertTrue(0x200100 <= at < 0x400000 and end == loop > 0, f"phrase {0x3E + i:02X}h")
-            self.assertLess((chip.ram[at - 0x200000 + loop] ^ 128) - 128, 16, f"phrase {0x3E + i:02X}h")         # (17 zeros; 4Bh ends on 13, as in the arcade)
+            self.assertLess((chip.ram[at - 0x200000 + loop] ^ 128) - 128, 16, f"phrase {0x3E + i:02X}h")         # (zeros)
             self.assertEqual(h[7:], bytes.fromhex("00F000FF00"), f"phrase {0x3E + i:02X}h")
 
     def test_wrong_answers(self):
@@ -216,7 +216,7 @@ class Verdict(unittest.TestCase):
     def log(self, skip=(), change=lambda l: l):
         st = lambda r, m: f"opl_on 42 op_fix 00 op_on 0 op_tune 0 op_fade 0 op_lvl 00 mus_q 00 snd_run 00 v9_busy 00 round {r} map {m} im 1 iff 0"
         t, out = 8.0, []
-        for r, m, q in ((0, 0, 5), (1, 1, 1), (2, 2, 6), (3, 255, 8), (4, 4, 6), (5, 3, 7), (6, 255, 8), (7, 5, 1), (8, 6, 6), (0, 0, 10)):
+        for r, m, q in ((0, 0, 5), (1, 1, 1), (2, 2, 6), (3, 255, 8), (4, 4, 6), (5, 3, 7), (6, 255, 8), (7, 5, 1), (8, 6, 6), (9, 7, 7), (0, 0, 10)):
             t += 10
             if r not in skip:
                 out.append(f"{t:.6f} M init from A18C bank 1D {st(r, m)}")
@@ -233,7 +233,7 @@ class Verdict(unittest.TestCase):
 
     def test_faults(self):
         self.assertTrue(any("start-up of its own" in b and "bonus" in b for b in self.verdict(self.log(skip=(3,)))))       # test ROM 56
-        for r in (4, 6, 7, 8):
+        for r in (4, 6, 7, 8, 9):
             self.assertTrue(any(f"round {r}" in b for b in self.verdict(self.log(skip=(r,)))))
         self.assertTrue(self.verdict(self.log(change=lambda l: l.replace(" w F8 1B", " w F8 36") if l.startswith("48.") else l)))    # another level in one of them
         self.assertTrue(self.verdict(self.log(change=lambda l: l.replace("22907", "1200"))))                                 # under the chip's wait

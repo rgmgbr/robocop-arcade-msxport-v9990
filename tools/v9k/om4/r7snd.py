@@ -112,7 +112,7 @@ def arcade(run, cap, ks=None):
     for ln in (Path(r7cmp.os.environ["JY_RUNS"]) / run / "sound.txt").read_text().splitlines():
         if ln[0] != "#":
             _, t, tick, c, _ = ln.split()
-            ev.append((float(t), int(tick), int(c, 16)))
+            ev.append((float(t), r7cmp.at(int(tick)), int(c, 16)))      # (round 9's runs with a death: 0, a tick of the gun draw, which the port does not have)
     out, told = [], set()
     for i, (t, tick, c) in enumerate(ev):
         if ks and not ks[0] <= tick <= ks[-1] or (tick, c) in told:
@@ -206,7 +206,7 @@ def passage(run, ks):
     for ln in (Path(r7cmp.os.environ["JY_RUNS"]) / run / "sound.txt").read_text().splitlines():
         if ln[0] != "#":
             _, _, k, c, _ = ln.split()
-            k, c = int(k), int(c, 16)
+            k, c = r7cmp.at(int(k)), int(c, 16)
             c = 0xC2 if 0xC1 <= c < 0xE0 else 0x01 if c == 0xC0 else c
             if ks[0] <= k <= ks[-1] and (c in TUNES or c in (0x01, 0x30, 0xC2) or 0x3E <= c < 0x50 and c not in CRIES) and not (c == 0xC2 and any(d == c and k - j < 60 for j, d in out)) and (k, c) not in out:
                 out.append((k, c))
@@ -253,6 +253,7 @@ def main():
             lg, port = heard(z.prefix, run, rom, int(o), z.gate, z.noise, z.phase, build)
             ks = sorted(lg.T)
             P[o] += port
+            bad += "is full" in lg.notes                        # (what comes after the end of the small machine's record is not looked at)
             if o == z.opl[0]:
                 m = arcade(run, cap, ks)
                 A += m

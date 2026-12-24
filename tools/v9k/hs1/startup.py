@@ -4,6 +4,7 @@ model of the OPL4's ports: every register it writes, in order, as docs/HW_OPL4.m
     startup.py PREFIX             the writes as runs: PART:FIRST-LAST=VALUE (0, 1 the FM's banks, b bank 0 and bank 1 in turn, w the wave part)
     startup.py PREFIX --load      the same with no phrases in the chip's memory yet (they are loaded); --boot: the power-on's attempts
     startup.py PREFIX --fault F   the same with a chip that misbehaves: ffh (nothing at C4h), id (a wrong ID), timer (no overflow), ram0 (no RAM)
+    startup.py PREFIX --kb N      the same with N KB of wave memory (2048), its mirrors behind it; --map M: round M's (the code's map; 7 is round 9)
 PREFIX: a build's (PREFIX.rom, PREFIX.labels, PREFIX.snd.labels, PREFIX.far16.labels). tests/test_hs1.py holds the list against tests/data/hs1_startup.txt."""
 import re
 import sys
@@ -81,15 +82,27 @@ class Mem:
             self.raw[a] = v
 
 
+SIGN = b"OKI\x13"                                       # msx/opl4/okiload.asm okl_sig; behind it the phrase in the last place, $4F at first
+LAST = 0x11
+
+
 class Opl4:
-    """the chip as a start-up sees it: never busy, its ID, its timer 1, 2 MiB of wave memory at 200000h"""
-    def __init__(self, fault="", phrases=True):
+    """the chip as a start-up sees it: never busy, its ID, its timer 1, its wave memory at 200000h (kb KB and their mirrors; ram: what is in it already);
+    latch: a memory read gives the byte read before it"""
+    def __init__(self, fault="", phrases=True, kb=2048, ram=None, latch=False):
         self.fault, self.w, self.sel, self.flag, self.t = fault, [], {}, 0, 0
         self.reg, self.adr = bytearray(256), 0
-        self.ram = bytearray(0x200000)
-        if phrases:
-            self.ram[0xF8:0xFC] = b"OKI\x12"
-        self.other = []
+        self.ram = bytearray(kb * 1024) if ram is None else ram
+        self.mask, self.latch, self.held = len(self.ram), latch, 0xFF
+        if phrases and ram is None:
+            self.ram[0xF8:0xFD] = SIGN + bytes([LAST])
+        self.other, self.cut = [], 0
+
+    def at(self, a):
+        """the byte of the memory that the chip's address a reaches: the sizes that are no power of 2 (640 KB) end in nothing, the others in mirrors"""
+        a -= 0x200000
+        n = self.mask
+        return a % n if not n & n - 1 else a if a < n else None
 
     def out(self, p, v):
         if p in (0xC4, 0xC6, 0x7E):
@@ -108,9 +121,12 @@ class Opl4:
                 if s == 5:
                     self.adr = self.reg[3] << 16 | self.reg[4] << 8 | v
                 elif s == 6:
-                    if 0x200000 <= self.adr < 0x400000 and self.fault != "ram0":
-                        self.ram[self.adr - 0x200000] = v
+                    if 0x200000 <= self.adr < 0x400000 and self.fault != "ram0" and self.at(self.adr) is not None:
+                        self.ram[self.at(self.adr)] = v
                     self.adr = self.adr + 1 & 0x3FFFFF
+                    self.cut -= 1
+                    if not self.cut:                    # (the machine reset after so many bytes)
+                        raise InterruptedError
         else:
             self.other.append((p, v))
 
@@ -120,8 +136,11 @@ class Opl4:
         if p == 0x7F and self.fault != "ffh":
             s = self.sel.get(0x7E, 0)
             if s == 6:
-                v = self.ram[self.adr - 0x200000] if self.adr >= 0x200000 and self.fault != "ram0" else 0xFF
+                there = self.adr >= 0x200000 and self.fault != "ram0" and self.at(self.adr) is not None
+                v = self.ram[self.at(self.adr)] if there else 0xFF
                 self.adr = self.adr + 1 & 0x3FFFFF
+                if self.latch:
+                    v, self.held = self.held, v
                 return v
             return self.reg[s] & 0x1F | (0x40 if self.fault == "id" else 0x20) if s == 2 else self.reg[s]
         if p in (0xE6, 0xE7):                           # the system timer (3.911 us a count) and its high byte: 20 us a read
@@ -130,11 +149,12 @@ class Opl4:
         return 0xFF
 
 
-def run(prefix, fault="", phrases=True, boot=False):
-    """x_snd_init of the build: the chip after it, its memory, the CPU"""
+def run(prefix, fault="", phrases=True, boot=False, kb=2048, st_map=0, ram=None, latch=False, cut=0):
+    """x_snd_init of the build: the chip after it, its memory, the CPU. cut: the machine is reset after so many bytes to the wave memory"""
     rom = Path(prefix + ".rom").read_bytes()
     main, snd = labels(prefix + ".labels"), labels(prefix + ".snd.labels")
-    m, chip = Mem(rom), Opl4(fault, phrases)
+    m, chip = Mem(rom), Opl4(fault, phrases, kb, ram, latch)
+    chip.cut = cut
     c = Cpu(m, chip.out)
     c.inp, c.sp, c.iff = chip.inp, 0xCFC0, 0
     m.bank[0] = main["SND_BANK"]
@@ -142,10 +162,14 @@ def run(prefix, fault="", phrases=True, boot=False):
     m.raw[main["sh_a"]] = m.bank[1]
     m.raw[main["RG9SAV"]] = 0
     m.raw[main["pw_boot"]] = 0 if boot else 1
+    m.raw[main["st_map"]] = st_map
     far = labels(prefix + ".far16.labels")              # (the test builds' monitor on the V9958, msx/opl4/pwmon.asm: it writes nothing here)
     if "mn_init" in far:
         c.traps = {far["mn_init"]: lambda c: c.r.update(A=c.r["C"]), far["mn_load"]: lambda c: None}
-    c.call(snd["x_snd_init"])
+    try:
+        c.call(snd["x_snd_init"])
+    except InterruptedError:
+        pass
     return chip, m, c, main
 
 
@@ -182,7 +206,8 @@ def runs(w):
 
 if __name__ == "__main__":
     f = sys.argv[sys.argv.index("--fault") + 1] if "--fault" in sys.argv else ""
-    chip, m, c, main = run(sys.argv[1], f, "--load" not in sys.argv, "--boot" in sys.argv)
+    num = lambda name, d: int(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else d
+    chip, m, c, main = run(sys.argv[1], f, "--load" not in sys.argv, "--boot" in sys.argv, num("--kb", 2048), num("--map", 0))
     r = runs(chip.w)
     print("\n".join(r))
     print(f"{len(chip.w)} writes, opl_on {m.raw[main['opl_on']]:02X}h, {c.n} instructions, the SCC's {len(m.scc)}, other ports {len(chip.other)}", file=sys.stderr)

@@ -551,13 +551,15 @@ V9R9LAST = ED V9P+5 V9P+6
 V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm FAR56=!msx/v9k/v9end.asm FAR57=!msx/v9k/v9pic9.asm \
 	FAR58=!msx/v9k/far58.asm M7=$(BUILD)/rom/map7_map.bin V9H9=$(V9G9)/v9h.bin)
 V9ENP = $(foreach k,0 1 2 3 4 5 6,V9EN$(k)=$(BUILD)/v9k/end/end$(k).zx0)
+#   (ots) R9S its two sounds, the missile $21 and the talk's voice $4B: from the end of M7's second bank through a bank of their own behind it (--behind)
+V9R9BEHIND ?= $(if $(filter 55,$(LAB)),,R9S=M7:$(BUILD)/v9k/r9sfx/r9s.bin)
 V9R9BANK0 ?=
 #   (ot2b) round 9's own cells, the scenery's patterns, the talk's, the pod's, the names of ED-209's pictures, in pieces that the places hold; the rest it reads from round 8's
 V9R9TAILS ?= $(if $(filter 55,$(LAB)),,R9CB=$(V9G9)/cb.zx0 R9CC=$(V9G9)/cc.zx0 R9CD=$(V9G9)/cd.zx0 R9S0=$(V9G9)/s0.zx0 R9TK=$(V9G9)/tk.zx0 R9S1=$(V9G9)/s1.zx0 R9CG=$(V9G9)/cg.zx0 \
 	R9PA=$(V9G9)/pa.zx0 R9PB=$(V9G9)/pb.zx0 R9RN=$(V9G9)/rn.zx0)
 V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) $(foreach b,$(V9JOINS),--join $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) \
 	$(foreach b,$(V9R9SOUNDS),--sound $(b)) $(foreach b,$(V9R9PIECES) $(V9ENP),--piece $(b)) \
-	$(foreach b,$(V9R9LAST),--late $(b)) $(foreach b,$(V9R9MOVES),--move $(b)) $(foreach b,$(V9R8LATER),--fill $(b)) --then $(foreach b,$(V9R9NEXT),--next $(b)) $(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
+	$(foreach b,$(V9R9LAST),--late $(b)) $(foreach b,$(V9R9MOVES),--move $(b)) $(foreach b,$(V9R8LATER),--fill $(b)) --then $(foreach b,$(V9R9NEXT),--next $(b)) $(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)) $(foreach b,$(V9R9BEHIND),--behind $(b)))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
@@ -1255,6 +1257,7 @@ v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9r8 v9r9 v9bonus sfx
 	$(VPYTHON) -I tools/v9k/eq1s/mkq15sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/q15sfx
 	$(VPYTHON) -I tools/v9k/om4/mkr7sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r7sfx
 	$(VPYTHON) -I tools/v9k/ocs/mkr8sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r8sfx
+	$(VPYTHON) -I tools/v9k/ots/mkr9sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r9sfx
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 # bn1 (2026-12-18, docs/V9990_BONUS_PLAN.md): the shooting bonus round (round 3) as the V9990's data, from the set, the
@@ -1268,6 +1271,7 @@ v9rom:
 # (eq1s) the name entry's letter $2D: $(BUILD)/v9k/q15sfx (Q15S), its row put into the same file (tools/v9k/eq1s/mkq15sfx.py)
 # (om4s) round 7's spike $29: $(BUILD)/v9k/r7sfx (V7S), its row put into the same file (tools/v9k/om4/mkr7sfx.py)
 # (ocs) round 8's laser $27: $(BUILD)/v9k/r8sfx (R8S), its row put into the same file (tools/v9k/ocs/mkr8sfx.py)
+# (ots) round 9's missile $21 and the talk's voice $4B: $(BUILD)/v9k/r9sfx (R9S), their rows put into the same file (tools/v9k/ots/mkr9sfx.py)
 V9BON := $(BUILD)/v9k/bonus
 .PHONY: v9bonus
 v9bonus: $(V9BON)/v9bonus.inc

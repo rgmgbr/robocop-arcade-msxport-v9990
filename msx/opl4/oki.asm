@@ -16,8 +16,8 @@
 ; (its length / 128 x 5/4 + 2, at most 255, at 60 Hz: the chip's 7848.8 Hz is 130.8 bytes a VBL; x 27/32 at 50 Hz,
 ; 157.0 bytes a VBL),
 ; and ok_tick then sets TL 7Fh with level direct and keys the slot off; till then, the loop on the zero.
-; With 128 KiB of wave RAM, $4B (map 7's) is not there: it stays v1.0.0's (the SCC's PCM), as every other
-; effect does. Without an OPL nothing here runs.
+; With 128 KiB of wave RAM, $4B (round 9's) stands in $4F's place from that round's start-up on (ots: msx/opl4/okiload.asm
+; okl_sw). Without an OPL nothing here runs.
 ; (S1f) With any OPL (opl_on nonzero) the stage clear's jingle $3B, the arcade's YM3812 tune that v1.0.0 plays as
 ; an effect (the SCC's PCM), is the OPL player's tune OPL_TUNES (msx/opl4/player.asm, tools/opl4/opl4music.py):
 ; ok_jg asks for it through mus_q, which opl_tick reads in the same VBL (snd_isr follows pcm_vbl_go everywhere).
@@ -66,8 +66,8 @@ ok_its:                         ; C = a command: carry, E = the phrase, when it 
         ccf
         ret c
         ld a,e
-        cp 0Dh                  ; ($4B: in the wave RAM with 256 KiB or more only)
-        ret z
+        cp 0FFh                 ; (ots: 0Dh until test ROM 67, $4B, which 128 KiB did not have: msx/opl4/okiload.asm okl_sw has put it there when
+        ret z                   ;   round 9 asks for it. No phrase is 0FFh: the closed rounds keep their cycles)
         scf
         ret
         else

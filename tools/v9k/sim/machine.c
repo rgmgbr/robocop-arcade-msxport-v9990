@@ -15,6 +15,7 @@
 #define NSEG 32
 #define MAXF 40000
 #define MAXE 400000
+#define MAXSND (1 << 22)                                    /* samples of the effects: 534 s from the power-on (1 << 20 up to step ots: 134 s, and what came after was not looked at) */
 
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64; typedef int64_t i64;
 
@@ -50,9 +51,9 @@ typedef struct M {
     int cact, cop, clop, cwm, cfc, cdx, cdy, csx, csy, cnx, cny, cax, cay, carg, cddx, cddy; i64 ct; int cmdk; int cmask;
     u32 ver, lver[212], hver; u64 lh[212], la[212], lb[212]; int apre;
     /* the SCC's channel 2 */
-    u8 scc[256]; u8 dfm; i64 z2; int zc, vol2; i64 nsmp; u8 snd[1 << 20]; int nsnd; int plays[4096][6]; int nplays;
+    u8 scc[256]; u8 dfm; i64 z2; int zc, vol2; i64 nsmp; u8 *snd; int nsnd; int plays[4096][6]; int nplays;
     /* the OPL4 */
-    int hasopl; u8 os[3], oreg[3][256], ost; i64 otm; u32 oad; u8 *omem; u64 ofh, owh; i64 ofn, own;
+    int hasopl; u8 os[3], oreg[3][256], ost; i64 otm; u32 oad, wmir; u8 *omem; u64 ofh, owh; i64 ofn, own;
     /* the record */
     Frec *fr; int nfr; Ev *ev; int nev; int evall; u64 *ln; int lnmax, lnn;
     int capa, capb; u16 *cap; int ncap;
@@ -121,7 +122,7 @@ static void logsat(M *m) {                                      /* the sprites a
 static void scc2(M *m, i64 t) {                              /* channel 2's samples played till t */
     if (m->z2 < 0) return;
     while (m->z2 + m->nsmp * 2 * LN <= t) {
-        if (m->nsnd < (int)sizeof m->snd) m->snd[m->nsnd++] = m->scc[0x40 + (m->nsmp & 31)];
+        if (m->nsnd < MAXSND) { m->snd[m->nsnd++] = m->scc[0x40 + (m->nsmp & 31)]; if (m->nsnd == MAXSND) note(m, "the record of the effects is full", 0, 0); }
         m->nsmp++;
     }
 }
@@ -378,7 +379,7 @@ static void outp(M *m, u16 bc, u8 v) {
         if (!b && m->os[0] == 4) { if (v & 0x80) m->ost = 0; else if (v & 1) m->otm = m->t + (i64)((256 - m->oreg[0][2]) * 80.8 * 42.95454); else m->otm = 0; } return; }
     case 0x7E: m->os[2] = v; return;
     case 0x7F: { if (!m->hasopl) return; int r = m->os[2]; if (m->lg) logopl(m, 2, r, v); m->owh = (m->owh ^ (r << 8 | v)) * 0x100000001B3ULL; m->own++; m->oreg[2][r] = v; if (r == 3) m->oad = (m->oad & 0xFFFF) | (v & 0x3F) << 16; if (r == 4) m->oad = (m->oad & 0x3F00FF) | v << 8; if (r == 5) m->oad = (m->oad & 0x3FFF00) | v;
-        if (r == 6) { if (m->oad >= 0x200000 && m->oad < 0x240000) m->omem[m->oad - 0x200000] = v; m->oad = (m->oad + 1) & 0x3FFFFF; } return; }
+        if (r == 6) { if (m->oad >= 0x200000 && (m->wmir || m->oad < 0x240000)) m->omem[(m->oad - 0x200000) & (m->wmir ? m->wmir : 0x3FFFF)] = v; m->oad = (m->oad + 1) & 0x3FFFFF; } return; }
     case 0xB4: case 0xB5: case 0x41: case 0x40: case 0xE4: case 0xE5: case 0xA5: case 0xA4: case 0xA7: return;
     }
     note(m, "port out", p, v);
@@ -398,7 +399,7 @@ static u8 inp(M *m, u16 bc) {
     case 0xFC: case 0xFD: case 0xFE: case 0xFF: return m->seg[p - 0xFC] | 0xE0;
     case 0xC4: case 0xC0: case 0xC6: case 0xC2: if (!m->hasopl) return 0xFF; if (m->otm && m->t >= m->otm && !(m->oreg[0][4] & 0x40)) { m->ost |= 0xC0; } return m->ost;
     case 0xC5: case 0xC7: case 0xC1: case 0xC3: return m->hasopl ? m->oreg[p >> 1 & 1][m->os[p >> 1 & 1]] : 0xFF;
-    case 0x7F: if (!m->hasopl) return 0xFF; if (m->os[2] == 2) return 0x20 | (m->oreg[2][2] & 0x1F); if (m->os[2] == 6) { u8 v = m->oad >= 0x200000 && m->oad < 0x240000 ? m->omem[m->oad - 0x200000] : 0xFF; m->oad = (m->oad + 1) & 0x3FFFFF; return v; } return m->oreg[2][m->os[2]];
+    case 0x7F: if (!m->hasopl) return 0xFF; if (m->os[2] == 2) return 0x20 | (m->oreg[2][2] & 0x1F); if (m->os[2] == 6) { u8 v = m->oad >= 0x200000 && (m->wmir || m->oad < 0x240000) ? m->omem[(m->oad - 0x200000) & (m->wmir ? m->wmir : 0x3FFFF)] : 0xFF; m->oad = (m->oad + 1) & 0x3FFFFF; return v; } return m->oreg[2][m->os[2]];
     case 0x7E: return 0xFF;
     case 0xB5: return 0xFF;
     }
@@ -602,7 +603,7 @@ static void step(M *m) {
 /* --- the outside */
 M *m_new(const u8 *rom, int opl, int ph) {
     inittab(); M *m = calloc(1, sizeof(M)); m->rom = rom; m->hasopl = opl; m->omem = calloc(1, 0x100000);
-    m->fr = calloc(MAXF, sizeof(Frec)); m->ev = calloc(MAXE, sizeof(Ev));
+    m->fr = calloc(MAXF, sizeof(Frec)); m->ev = calloc(MAXE, sizeof(Ev)); m->snd = calloc(MAXSND, 1);
     memset(m->ff, 255, sizeof m->ff); memset(m->bios, 0xC9, sizeof m->bios); m->bios[0x2D] = 3; m->bios[0x180] = 0xC3;
     memset(m->keys, 255, 16); m->joy = 0x3F; m->seg[0] = 3; m->seg[1] = 2; m->seg[2] = 1; m->seg[3] = 0;
     m->a8 = 0xD4; m->ss3 = 0; m->bank[0] = 0; m->bank[1] = 1; m->bank[2] = 2; m->bank[3] = 3; remap(m);
@@ -613,10 +614,10 @@ M *m_new(const u8 *rom, int opl, int ph) {
     m->ln90 = (ph + 261) % 262; m->nln = 1; m->fr90 = 0; m->capa = m->capb = 0; m->tvdp = -10000;
     return m;
 }
-void m_free(M *m) { free(m->omem); free(m->fr); free(m->ev); free(m); }
+void m_free(M *m) { free(m->omem); free(m->fr); free(m->ev); free(m->snd); free(m); }
 M *m_clone(M *s) {
     M *m = malloc(sizeof(M)); memcpy(m, s, sizeof(M)); m->omem = malloc(0x100000); memcpy(m->omem, s->omem, 0x100000);
-    m->fr = malloc(MAXF * sizeof(Frec)); memcpy(m->fr, s->fr, s->nfr * sizeof(Frec)); m->ev = malloc(MAXE * sizeof(Ev)); memcpy(m->ev, s->ev, s->nev * sizeof(Ev)); m->cap = 0; m->ln = 0; m->lg = m->lgr = 0; remap(m); return m;
+    m->fr = malloc(MAXF * sizeof(Frec)); memcpy(m->fr, s->fr, s->nfr * sizeof(Frec)); m->ev = malloc(MAXE * sizeof(Ev)); memcpy(m->ev, s->ev, s->nev * sizeof(Ev)); m->snd = malloc(MAXSND); memcpy(m->snd, s->snd, s->nsnd); m->cap = 0; m->ln = 0; m->lg = m->lgr = 0; remap(m); return m;
 }
 void m_shift(M *m, int lines, int sub) { m->nln += lines * LN + sub; if (m->cact) m->ct = m->t; }             /* the V9990's frame later by so much: one longer line */
 int m_run(M *m, i64 until, i64 maxs) {
@@ -639,10 +640,10 @@ int m_peek(M *m, int a) { return pk(m, a); }
 void m_poke(M *m, int a, int v) { u8 *p = m->wm[a >> 13 & 7]; if (p) p[a & 8191] = v; }
 i64 m_t(M *m) { return m->t; }
 int m_get(M *m, int k) { switch (k) { case 0: return m->pc; case 1: return m->sp; case 2: return m->bank[2]; case 3: return m->bank[3]; case 4: return m->nfr; case 5: return m->nev; case 6: return m->ln90; case 7: return m->fr90; case 8: return m->iff; case 9: return rA; case 10: return BC; case 11: return DE; case 12: return HL; case 13: return m->nplays; case 14: return m->nsnd; case 15: return m->ix; case 16: return m->iy; case 17: return m->a8; case 18: return m->maxdipc; case 19: return m->ndil; case 20: return m->im; case 21: return (int)((m->t - m->f58) / LN) % 262; case 22: return m->cact; } return 0; }
-void m_set(M *m, int k, i64 v) { switch (k) { case 0: m->pc = v; break; case 1: m->sp = v; break; case 2: m->latline = v; break; case 3: m->cmdk = v; break; case 4: m->evall = v; break; case 5: m->joy = v; break; case 6: m->maxdi = 0; break; case 7: m->lat90 = v; break; case 8: rA = v; break; case 9: m->nfr = m->nev = 0; break; case 10: m->bank[2] = v; remap(m); break; case 11: m->bank[3] = v; remap(m); break; case 12: m->slow = v; break; case 13: m->t += v; break; case 14: out90(m, (int)(v >> 8), (u8)v); break; case 15: m->iff = v; break; case 16: m->notes[0] = 0; break; case 17: m->ndil = 0; break; case 18: SBC_((u16)v); break; case 19: SDE((u16)v); break; case 20: SHL((u16)v); break; } }
+void m_set(M *m, int k, i64 v) { switch (k) { case 0: m->pc = v; break; case 1: m->sp = v; break; case 2: m->latline = v; break; case 3: m->cmdk = v; break; case 4: m->evall = v; break; case 5: m->joy = v; break; case 6: m->maxdi = 0; break; case 7: m->lat90 = v; break; case 8: rA = v; break; case 9: m->nfr = m->nev = 0; break; case 10: m->bank[2] = v; remap(m); break; case 11: m->bank[3] = v; remap(m); break; case 12: m->slow = v; break; case 13: m->t += v; break; case 14: out90(m, (int)(v >> 8), (u8)v); break; case 15: m->iff = v; break; case 16: m->notes[0] = 0; break; case 17: m->ndil = 0; break; case 18: SBC_((u16)v); break; case 19: SDE((u16)v); break; case 20: SHL((u16)v); break; case 21: m->wmir = v; break; } }
 i64 m_get64(M *m, int k) { switch (k) { case 0: return m->maxdi; case 1: return m->steps; case 2: return m->ofh; case 3: return m->owh; case 4: return m->ofn; case 5: return m->own; } return 0; }
 void m_key(M *m, int row, int bit, int down) { if (down) m->keys[row] &= ~(1 << bit); else m->keys[row] |= 1 << bit; }
-void *m_ptr(M *m, int k) { switch (k) { case 0: return m->fr; case 1: return m->ev; case 2: return m->vram; case 3: return m->pal; case 4: return m->r90; case 5: return m->snd; case 6: return m->plays; case 7: return m->fault; case 8: return m->notes; case 9: return m->ram; case 10: return m->stad; case 11: return m->dilog; case 12: return m->r58; case 13: return m->psg; case 14: return m->scc; case 15: return m->oreg; } return 0; }
+void *m_ptr(M *m, int k) { switch (k) { case 0: return m->fr; case 1: return m->ev; case 2: return m->vram; case 3: return m->pal; case 4: return m->r90; case 5: return m->snd; case 6: return m->plays; case 7: return m->fault; case 8: return m->notes; case 9: return m->ram; case 10: return m->stad; case 11: return m->dilog; case 12: return m->r58; case 13: return m->psg; case 14: return m->scc; case 15: return m->oreg; case 16: return m->omem; } return 0; }
 void m_cap(M *m, int a, int b, u16 *p) { m->capa = a; m->capb = b; m->cap = p; }
 /* torn() on; pairs: room for 64 frames of at least `least` such lines, each from the memory of its first line and of its end; m_tornframe: their places in the record, -1 past the last */
 void m_torn(M *m, int on, int least, u16 *pairs) { m->tear = on; m->tmin = least; m->tcap = pairs; m->tnc = m->nu = 0; }
