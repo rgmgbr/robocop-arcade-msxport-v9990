@@ -213,9 +213,22 @@ e5d2:   ld c,a                  ; C = the pair + 1
         ld b,(hl)
         xor a
         call e5_plc0
-        call ex_spawn           ; (this round's table of explosions: it asks for no sound)
+        call e9_ex
         ld a,025h
         jp sfx
+e9_ex:  call ex_spawn           ; an explosion (this round's table of them: it asks for no sound). In the arcade its object stands behind its maker's and has its first
+        ret nc                  ;   tick at once: picture 2 from the start, two ticks each to the 6th (msx/v9k/v9gate5.asm ex5_step: the crowd's begin with the 1st)
+        dec hl
+        dec hl
+        dec hl
+        dec hl
+        ld (hl),2
+        dec hl
+        ld (hl),2
+        ret
+        if (EX4_T-1) | (EX4_X-2) | (EX4_Y-4)
+        error "msx/v9k/v9ed9.asm: an explosion's bytes (msx/ram2.asm x4_exs)"
+        endif
 e5_dtab:                        ; $50BC's t by pair
         db 2,2,2,2,4,2,4,2,4,2,2,2,2,4,2,2,4,2,4,2,2,4,2,4,2,2,2,2,6,2,2,4
 e5_boom:                        ; $5206 by pair: dx, dy
@@ -1133,9 +1146,25 @@ m26_end:                        ; its end: an explosion ($0E) 24 px under its pl
         ex de,hl
         ld l,(ix+M26_X)
         ld h,(ix+M26_X+1)
+        push ix                 ; (a place free before its own: the explosion takes that one, and its first tick is the next)
+        pop bc
+        ld a,c
+m26e1:  sub M26_LEN
+        cp M26&255
+        jr c,m26e2
+        ld c,a
+        ld a,(bc)
+        or a
+        ld a,c
+        jr nz,m26e1
         call ex_spawn
-        ld a,025h
+        jr m26e3
+m26e2:  call e9_ex
+m26e3:  ld a,025h
         jp sfx
+        if ((M26 & 255) < M26_LEN) | ((M26/256) != ((M26+M26_LEN*M26_N-1)/256))
+        error "msx/v9k/v9ed9.asm: the missiles' places cross a page"
+        endif
 m26_pay:
         set 7,(ix+0)
         push ix
