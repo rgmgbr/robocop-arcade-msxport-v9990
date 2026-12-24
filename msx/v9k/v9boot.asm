@@ -2569,8 +2569,11 @@ ilh_rom: ld a,(V9_HOLD)
         cp 2
         ret z
         ld a,V9_IL_BLK
-        jp r0_setil
+        jp r0_setil             ; (ot5) at V9_ILH + 8: a window lets it lead over M4_SW for a frame (msx/v9k/v9winv.asm)
 ilh_end:
+        if ilh_end-ilh_rom != 11
+        error "msx/v9k/v9boot.asm: V9_ILH's jump is not at + 8 (msx/v9k/v9winv.asm)"
+        endif
 v9s_bd: ld a,(st_map)           ; (EQ1; msx/v9k/v9rset.asm v9s_round, R#15 selected) the backdrop of the black before a round's
         dec a                   ; first picture: map 1's is entry 17, black there and right on real machines; it is a red on the
         ld a,17                 ; other maps, and test ROM 59 showed it for a line or two at each start of round 2 (the display

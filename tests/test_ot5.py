@@ -5,6 +5,8 @@ input, and must refuse it.
 - played in the small machine (tools/v9k/sim) by tools/v9k/ot5/stress9.py and judged dot by dot by tools/v9k/ot2b/r9pix.py: the fight, the rescue and the talk to the round's end; deaths
   at every hundredth tick of it, by a blow and by the clock, with the new life; a game by chance without an OPL4 on a slower processor; the missiles;
 - each thing of the fight is missed when it is left out; one in another place, picture or order is told; so is each part of the drawing that is switched off in the ROM;
+- a life lost at 33 places of the two chips' frames: the windows change layer A's view in the blank and nowhere else, and no picture around the change is another than the one before or
+  after it (msx/v9k/v9winv.asm, tools/v9k/ot5/winview.py);
 - the flash at ED-209's gun goes with a shell that a new life takes away; his explosions begin with their second picture, as the arcade's do;
 - beside the arcade (where step ot1's recordings are): every tick of ED-209, his missiles, the kidnapper and the president in one whole game."""
 import importlib.util
@@ -265,6 +267,35 @@ class Fight(unittest.TestCase):
         self.assertEqual(first(), {2})
         with self.off(58, "e9_ex", 1, 12, 2):                               # (LD (HL),2: the record's picture)
             self.assertEqual(first(), {1})
+
+
+@unittest.skipUnless(PRE and CC and NUMPY and Path((PRE or "") + ".far58.labels").exists() and "av_old" in labels(PRE + ".far58.labels"), "no build with the windows' view, no C compiler or no numpy")
+class Window(unittest.TestCase):
+    ROUND = {3: 5, 4: 4, 5: 7, 6: 8, 7: 9}                                  # by the code's map
+
+    def test_the_view_changes_in_the_blank(self):
+        """docs/HW_V9990.md rule 8, with the OPL4's music, whose refill may hold the program"""
+        import machine
+        import winview
+        lab = labels(PRE + ".far58.labels")
+        first, b = lab["S9_FIRST"], machine.Build(PRE)
+        rounds = [r for m, r in self.ROUND.items() if m >= first]
+        self.assertIn(9, rounds)
+
+        def lost(rnd, at):
+            for had in winview.bases(b, rnd, 1, 0, at, 0):
+                for k in range(33):
+                    yield winview.windows(winview.dying(had, 0, k, 33))
+        for rnd in rounds:
+            with self.subTest(round=rnd):
+                got = list(lost(rnd, [5.0]))
+                self.assertEqual([q[:2] for q in got if q[0] or q[1]], [])
+                self.assertTrue(all(q[2] == 2 and q[3] for q in got))       # (each closes and opens, and the game goes on)
+        old = [lab["FAR58_BANK"] * 8192 + lab[k] - 0xA000 + n for k, n in (("ava2", -7), ("av_old", 4))]       # (the wrong input: no map changes its view by the interrupt)
+        for a in old:
+            self.assertEqual((b.rom[a - 1], b.rom[a]), (0xFE, first))       # (cp S9_FIRST)
+            b.buf[a] = 99
+        self.assertTrue(any(q[0] for rnd in rounds for q in lost(rnd, [5.0, 4.0])))
 
 
 @unittest.skipUnless(PRE and CC and NUMPY and (RUNS / "n9q/trace.txt").exists(), "no build, no C compiler, or no runs of step ot1's")

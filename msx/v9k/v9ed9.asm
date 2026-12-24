@@ -25,6 +25,8 @@
 
         org FAR_AT
         jp x9_tick              ; FAR_AT+0
+        jp av_arm               ; X58_ARM: every window's of rounds 4 to 9 (msx/v9k/v9shut4.asm)
+        jp av_old               ; X58_OLD
 
 x9_tick:
         ld a,(ED_PH)
@@ -1771,6 +1773,7 @@ t7_put: ld a,(t9_n)             ; HL = the address (0: all words away), B = the 
         error "msx/v9k/v9ed9.asm: the talk's words cross a page, or stand in other rows"
         endif
         include "T9_talk.inc"   ; t9_gly: by talk7.inc's glyph, its pattern behind N9_TALK (tools/v9k/ot5/mktalk9.py)
+        include "v9winv.asm"    ; av_arm: the windows' change of layer A's view
 x9_e:                           ; FAR58's end
         if x9_e > 0C000h
         error "msx/v9k/v9ed9.asm: past the bank's end"

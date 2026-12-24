@@ -104,9 +104,10 @@ class Sources(unittest.TestCase):
         reached = set()
         v9rules.interrupt(list(self.t.items()), reached)
         self.assertLessEqual({"v9_irq", "set_il", "swap", "bandw", "bw_run", "scn_apply", "scroll_w", "scroll_w2", "wadr_i", "cols_write", "car_vbl", "lt_vbl", "ovr_write", "m7p_vbl",
-                              "h6_vbl", "fv_vbl", "b9_vi", "b9_v9"}, reached)
+                              "h6_vbl", "fv_vbl", "b9_vi", "b9_v9", "av_s"}, reached)
         self.found("v9r.asm", "vqt2:   call cols_write\n", "vqt2:   call cols_write\n        call mapa\n", "maps a bank of the cartridge")
         self.found("v9r.asm", "vq_nd:\n", "vq_nd:  ld (BANK_A000),a\n", "maps a bank of the cartridge")
+        self.found("v9winv.asm", "av_w:   ld hl,av_v\n", "av_w:   ld hl,av_v\n        call mapa\n", "maps a bank of the cartridge")          # (a window's change of view, behind V9_ILH)
         self.found("v9mach4.asm", "        dw H4_VBL, 3\n        jp h6_vbl\n", "        dw H4_VBL, 3\n        jp fx_far\n", "maps a bank of the cartridge")
         k = "        dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)\n"                                      # (a hook before a label, as well as after one)
         self.found("v9r4.asm", k, k + "        dw X31_vq_s-9, 2, fx_far\n", "maps a bank of the cartridge")

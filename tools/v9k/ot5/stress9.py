@@ -15,7 +15,6 @@ import argparse
 import collections
 import copy
 import random
-import re
 import sys
 from pathlib import Path
 
@@ -213,13 +212,10 @@ def fades(c):
 
 
 def wrong(c):
-    """(the pictures of C's last course that are not the model's, those of the clock, those of the window). Two kinds are known: the clock's red pen in the picture in which the pilot sets the
-    clock (r9pix.py's), and one line of one frame as his death's window begins to close (msx/v9k/v9shut4.asm s4_show, rounds 4 to 9: the change of layer A comes some lines into the frame when
-    the OPL4's music holds the wait before it; docs/V9990_PLAN.md, OT5)"""
+    """(the pictures of C's last course that are not the model's, those of the clock). The clock's are known: its red pen in the picture in which the pilot sets the clock (r9pix.py's)"""
     bad = [q for q in c.res if q[3]]
     clock = [q for q in bad if q[8].startswith("x 113-14") and q[8].endswith("y 16-30")]
-    torn = [q for q in bad if q not in clock and re.search(r"y (\d+)-\1$", q[8]) and q[1] in c.nwin]
-    return [q for q in bad if q not in clock and q not in torn], clock, torn
+    return [q for q in bad if q not in clock], clock
 
 
 def main(argv=None):
@@ -251,8 +247,8 @@ def main(argv=None):
         for had, k in jobs:
             w = go(c, kind, had, k, k % 2 == 1, bad=8 if z.bad else 0)
             end = c.lg.end
-            bad, clock, torn = wrong(c)
-            tot.update({"copies": 1, "pictures": len(c.res), "frames": sum(q[5] for q in c.res), "wrong": len(bad), "the clock's": len(clock), "a torn line": len(torn), "over 16": sum(q[7] > 16 for q in c.res), "round over": bool(getattr(w, "ended", 0))})
+            bad, clock = wrong(c)
+            tot.update({"copies": 1, "pictures": len(c.res), "frames": sum(q[5] for q in c.res), "wrong": len(bad), "the clock's": len(clock), "over 16": sum(q[7] > 16 for q in c.res), "round over": bool(getattr(w, "ended", 0))})
             seen.update(c.seen)
             lost.update(c.lost)
             when = getattr(w, "when", ())

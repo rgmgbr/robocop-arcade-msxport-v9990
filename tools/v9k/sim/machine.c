@@ -63,6 +63,8 @@ typedef struct M {
     i64 maxdi, tdi; int maxdipc, dipc; i64 dilog[256][2]; int ndil;
     i64 steps;
     int slow, slowr; i64 lat90;
+    /* m_set 22: the Y scrolls as openMSX takes them: R#18 and R#22 at the frame's start, line 234; R#17 or R#21 in the picture begins its layer anew from that line */
+    int omy, oa, ob, loa[212], lob[212]; u8 h18, h22, l18[212], l22[212];
     /* torn(): the memory's bytes that changed while this frame was drawn, with what they held and who wrote; each line's registers and colours as it was drawn; the frames kept */
     Lg *lg, *lgr; int nlg, mlg, nkn; Kn *kn, *knc; i64 opt;
     int tear, tmin, nu, uover, tnc, tcf[64]; u32 ust[0x80000], ua[65536]; u8 uv[65536], ubk[65536]; u16 upc[65536], cpc; u8 cbk, lr[212][28], lp[212][256], lon[212]; u16 *tcap;
@@ -167,7 +169,7 @@ static void render(M *m, int y, u16 *o) {
     u16 bd = P[r[15] & 63];
     int on = m->latline < 0 ? r[8] >> 7 : m->onlat;
     if (!on) { for (int x = 0; x < 256; x++) o[x] = bd; return; }
-    int ax = (r[19] & 7) + 8 * r[20], ay = r[17] + 256 * (r[18] & 31), bx = (r[23] & 7) + 8 * r[24], by = r[21] + 256 * (r[22] & 31);
+    int ax = (r[19] & 7) + 8 * r[20], ay = r[17] + 256 * ((m->omy ? m->h18 : r[18]) & 31) - (m->omy ? m->oa : 0), bx = (r[23] & 7) + 8 * r[24], by = r[21] + 256 * ((m->omy ? m->h22 : r[22]) & 31) - (m->omy ? m->ob : 0);
     int t = r[18] >> 6, rm = (t == 1 || t == 3) ? 255 : 511;
     int px = (r[27] & 3) ? (r[27] & 3) << 6 : 256, py = (r[27] & 12) ? (r[27] & 12) << 4 : 256;
     if (y >= py) px = 0;
@@ -253,6 +255,7 @@ static void cstart(M *m) {
 static void regw(M *m, int r, u8 v) {
     csync(m, m->t);
     if (r <= 28 && r >= 6) { if (m->r90[r] != v || m->evall) event(m, 'R', r, v); if (m->r90[r] != v && r != 9 && r != 10 && r != 11 && r != 14) m->ver++; }
+    if (m->omy && (r == 17 || r == 21) && m->r90[r] != v && indisp(m)) *(r == 17 ? &m->oa : &m->ob) = m->ln90;
     m->r90[r] = v; if (m->lg) { if (r <= 5) m->lgr = 0; if (r <= 28) kn(m)->reg[r][m->cact ? 1 : 0][v]++; }
     if (r == 52) cstart(m);
 }
@@ -280,13 +283,15 @@ static u8 in90(M *m, int p) {
     note(m, "V9990 port in", p, 0); return 0xFF;
 }
 static void swapu(M *m) { for (int i = 0; i < m->nu; i++) { u8 x = m->vram[m->ua[i]]; m->vram[m->ua[i]] = m->uv[i]; m->uv[i] = x; } }
-static void lineas(M *m, int y, u16 *o) { memcpy(m->r90, m->lr[y], 28); memcpy(m->pal, m->lp[y], 256); m->onlat = m->lon[y]; render(m, y, o); }
+static void lineas(M *m, int y, u16 *o) {
+    memcpy(m->r90, m->lr[y], 28); memcpy(m->pal, m->lp[y], 256); m->onlat = m->lon[y]; m->h18 = m->l18[y]; m->h22 = m->l22[y]; m->oa = m->loa[y]; m->ob = m->lob[y]; render(m, y, o);
+}
 /* the frame just drawn, line by line with its own registers and colours, from the memory as it stood at its first line: a line that was drawn otherwise was written while the picture was
    drawn. t0, t1, tn: the first and the last such line, how many; tpc, tbk, tad: who wrote (the command's own OUT) and where, the first byte that changes line t0 by itself (tpc FFFFh: none) */
 static void torn(M *m, Frec *f) {
     f->t0 = f->t1 = -1;
     if (!m->tear || !m->nu) { m->nu = 0; return; }
-    u8 r[64], p[256]; u16 o[256]; int on = m->onlat, la = m->latline; memcpy(r, m->r90, 64); memcpy(p, m->pal, 256);
+    u8 r[64], p[256]; u16 o[256]; int on = m->onlat, la = m->latline, h1 = m->h18, h2 = m->h22, oa = m->oa, ob = m->ob; memcpy(r, m->r90, 64); memcpy(p, m->pal, 256);
     swapu(m); m->latline = 0;
     for (int y = 0; y < 212; y++) { lineas(m, y, o); if (hash(o) != m->lh[y]) { if (f->t0 < 0) f->t0 = y; f->t1 = y; f->tn++; } }
     int keepit = f->tn && m->tcap && m->tnc < 64 && f->tn >= m->tmin;
@@ -300,7 +305,7 @@ static void torn(M *m, Frec *f) {
             if (hash(o) != h) { f->tpc = m->upc[i]; f->tbk = m->ubk[i]; f->tad = m->ua[i]; }
         }
     }
-    memcpy(m->r90, r, 64); memcpy(m->pal, p, 256); m->onlat = on; m->latline = la; m->nu = 0;
+    memcpy(m->r90, r, 64); memcpy(m->pal, p, 256); m->onlat = on; m->latline = la; m->h18 = h1; m->h22 = h2; m->oa = oa; m->ob = ob; m->nu = 0;
 }
 static void frame_end(M *m) {                                 /* the picture's end (line 212's start) */
     if (m->nfr >= MAXF) return;
@@ -321,6 +326,7 @@ static void line90(M *m) {                                    /* a line of the V
     csync(m, m->nln);
     if (++m->ln90 == FR) { m->ln90 = 0; m->fr90++; }
     i64 t = m->nln; m->nln += LN; int l = m->ln90; u16 o[256];
+    if (l == 234 && m->omy) { if (m->h18 != m->r90[18] || m->h22 != m->r90[22] || m->oa || m->ob) m->ver++; m->h18 = m->r90[18]; m->h22 = m->r90[22]; m->oa = m->ob = 0; }
     if (l == (m->latline < 0 ? 0 : m->latline)) { u8 n = m->r90[8] >> 7; if (m->latline >= 0 && n != m->onlat) m->ver++; m->onlat = n; }
     if (l == 0) {
         if (m->ver != m->hver) { for (int y = 0; y < 212; y++) { render(m, y, o); m->la[y] = m->lh[y] = hash(o); m->lver[y] = m->ver; } }
@@ -330,7 +336,7 @@ static void line90(M *m) {                                    /* a line of the V
     }
     if (l < 212) {
         if (m->lver[l] != m->ver) { render(m, l, o); m->lh[l] = hash(o); m->lver[l] = m->ver; }
-        if (m->tear) { memcpy(m->lr[l], m->r90, 28); memcpy(m->lp[l], m->pal, 256); m->lon[l] = m->latline < 0 ? m->r90[8] >> 7 : m->onlat; }
+        if (m->tear) { m->l18[l] = m->h18; m->l22[l] = m->h22; m->loa[l] = m->oa; m->lob[l] = m->ob; memcpy(m->lr[l], m->r90, 28); memcpy(m->lp[l], m->pal, 256); m->lon[l] = m->latline < 0 ? m->r90[8] >> 7 : m->onlat; }
         if (m->cap && m->fr90 >= m->capa && m->fr90 < m->capb) { render(m, l, o); memcpy(m->cap + (m->fr90 - m->capa) * 212 * 256 + l * 256, o, 512); }
     }
     if (l == 212) { if (m->lg) logsat(m); m->pend |= 1; frame_end(m); for (int y = 0; y < 212; y++) if (m->lver[y] != m->ver) { m->lver[y] = m->ver; m->lh[y] = m->lb[y]; } if (m->ver != m->hver) m->hver = m->ver; }
@@ -640,7 +646,7 @@ int m_peek(M *m, int a) { return pk(m, a); }
 void m_poke(M *m, int a, int v) { u8 *p = m->wm[a >> 13 & 7]; if (p) p[a & 8191] = v; }
 i64 m_t(M *m) { return m->t; }
 int m_get(M *m, int k) { switch (k) { case 0: return m->pc; case 1: return m->sp; case 2: return m->bank[2]; case 3: return m->bank[3]; case 4: return m->nfr; case 5: return m->nev; case 6: return m->ln90; case 7: return m->fr90; case 8: return m->iff; case 9: return rA; case 10: return BC; case 11: return DE; case 12: return HL; case 13: return m->nplays; case 14: return m->nsnd; case 15: return m->ix; case 16: return m->iy; case 17: return m->a8; case 18: return m->maxdipc; case 19: return m->ndil; case 20: return m->im; case 21: return (int)((m->t - m->f58) / LN) % 262; case 22: return m->cact; } return 0; }
-void m_set(M *m, int k, i64 v) { switch (k) { case 0: m->pc = v; break; case 1: m->sp = v; break; case 2: m->latline = v; break; case 3: m->cmdk = v; break; case 4: m->evall = v; break; case 5: m->joy = v; break; case 6: m->maxdi = 0; break; case 7: m->lat90 = v; break; case 8: rA = v; break; case 9: m->nfr = m->nev = 0; break; case 10: m->bank[2] = v; remap(m); break; case 11: m->bank[3] = v; remap(m); break; case 12: m->slow = v; break; case 13: m->t += v; break; case 14: out90(m, (int)(v >> 8), (u8)v); break; case 15: m->iff = v; break; case 16: m->notes[0] = 0; break; case 17: m->ndil = 0; break; case 18: SBC_((u16)v); break; case 19: SDE((u16)v); break; case 20: SHL((u16)v); break; case 21: m->wmir = v; break; } }
+void m_set(M *m, int k, i64 v) { switch (k) { case 0: m->pc = v; break; case 1: m->sp = v; break; case 2: m->latline = v; break; case 3: m->cmdk = v; break; case 4: m->evall = v; break; case 5: m->joy = v; break; case 6: m->maxdi = 0; break; case 7: m->lat90 = v; break; case 8: rA = v; break; case 9: m->nfr = m->nev = 0; break; case 10: m->bank[2] = v; remap(m); break; case 11: m->bank[3] = v; remap(m); break; case 12: m->slow = v; break; case 13: m->t += v; break; case 14: out90(m, (int)(v >> 8), (u8)v); break; case 15: m->iff = v; break; case 16: m->notes[0] = 0; break; case 17: m->ndil = 0; break; case 18: SBC_((u16)v); break; case 19: SDE((u16)v); break; case 20: SHL((u16)v); break; case 21: m->wmir = v; break; case 22: m->omy = v; m->h18 = m->r90[18]; m->h22 = m->r90[22]; m->oa = m->ob = 0; m->ver++; break; } }
 i64 m_get64(M *m, int k) { switch (k) { case 0: return m->maxdi; case 1: return m->steps; case 2: return m->ofh; case 3: return m->owh; case 4: return m->ofn; case 5: return m->own; } return 0; }
 void m_key(M *m, int row, int bit, int down) { if (down) m->keys[row] &= ~(1 << bit); else m->keys[row] |= 1 << bit; }
 void *m_ptr(M *m, int k) { switch (k) { case 0: return m->fr; case 1: return m->ev; case 2: return m->vram; case 3: return m->pal; case 4: return m->r90; case 5: return m->snd; case 6: return m->plays; case 7: return m->fault; case 8: return m->notes; case 9: return m->ram; case 10: return m->stad; case 11: return m->dilog; case 12: return m->r58; case 13: return m->psg; case 14: return m->scc; case 15: return m->oreg; case 16: return m->omem; } return 0; }

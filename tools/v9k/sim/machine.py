@@ -169,6 +169,11 @@ class Machine:
         """the V9990's frame LINES later from here on"""
         self.L.m_shift(self.m, lines, 0)
 
+    def latched(self):
+        """from here on a Y scroll is taken as openMSX takes it: its ninth bit (R#18, R#22) at the frame's start alone, 22 lines behind the VI, and R#17 or R#21 written in the picture begins
+        its layer anew from that line (without this the machine takes each at once, in the line that it comes in)"""
+        self.L.m_set(self.m, 22, 1)
+
     def torn(self, least=1):
         """from here on every frame is held against the V9990's memory as it stood at its first line (machine.c torn(): the fields t0, t1, tn, tpc, tbk, tad of frames())"""
         self.pairs = np.zeros((64, 2, 212, 256), "<u2")

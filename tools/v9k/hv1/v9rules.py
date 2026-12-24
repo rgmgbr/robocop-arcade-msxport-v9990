@@ -107,7 +107,8 @@ PALETTE = {
 # (`dw X31_vqt2+3+1, 2, ROUTINE`, `dw H4_VBL, 3` or `dw H8_ROB, 3` and a jump) are followed by themselves; so are the operands of the maps' tables that this list names
 ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
          ("v9bonus.asm", "b9_vi", "the bonus round"), ("v9bonus.asm", "b9_v9", "the bonus round"),
-         ("v9end.asm", "ez_vi", "the ending"), ("v9end.asm", "ez_v9", "the ending"), ("v9end.asm", "ee_swr", "the last round's fade before it")]
+         ("v9end.asm", "ez_vi", "the ending"), ("v9end.asm", "ez_v9", "the ending"), ("v9end.asm", "ee_swr", "the last round's fade before it"),
+         ("v9winv.asm", "av_s", "a window's change of view, behind V9_ILH (rounds 4 to 9)")]
 LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here)
 # the calls and jumps on the interrupt's way whose operand v9_mapset writes from the map's table (`mp_NAME:` before the instruction; tools/v9k/m2d/v9mt.py SITES): where
 # round 2's leads. One that is not here is a fault

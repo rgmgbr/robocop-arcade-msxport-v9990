@@ -79,6 +79,10 @@ m4_wpb:    equ M4_VAR+33        ;   (EQ1; round 4's: round 5's is M5_WPB) what m
 M4_L1:     equ 1BB0h            ; m4_walk's lists (the set-up's routines' room): a count, then the slots' blocks: list 1's (24
 M4_L2:     equ 1BE4h            ;   at most), list 2's (8)
 M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
+M4_SW:     equ M4_LE+20h        ;   in a window, behind the walk's loop (msx/v9k/v9shut4.asm S4_W1): layer A's next view and what the frame routine does with it
+                                ;   (msx/v9k/v9winv.asm)
+X58_ARM:   equ FAR_AT+3         ; FAR58's entries for the windows: av_arm,
+X58_OLD:   equ FAR_AT+6         ;   av_old
 GT0:       equ 1E00h            ; the hit flash's pens by the piece's bank: a byte's two pens at once (REMAP2's, REMAP3's
                                 ;   rooms; GT0 shared with RoboCop's head in the top HUD band, by r4_grn alone: m4_gt0)
 GT2:       equ 1F00h            ; (GT1 2D00h, GT3 2E00h: msx/v9k/v9ovf.inc)

@@ -354,18 +354,15 @@ s4s1:   ld c,2
         jr z,s4s2
         ld hl,M2X_INVAL         ; (a new life's: its masked cells out of the cache)
         call s4_f
-s4s2:   ld a,(V9_VBL)
-        ld (M2V_T),a
+s4s2:   ld c,1                  ; (ot5) layer A on its own view, and the play's backdrop, at the next VI
+        call s4_vw
         ld hl,X34_m2_blkw       ; (EQ1) the pen's entry the scene's again in the run of the switch's blank, put there before its VI
         call s4_f34
         call s4_krst
         call s4_frm             ; the switch at the next VI
+        call s4_vwo
         di
-        call s4_rap
-        ld a,15                 ; the play's backdrop
-        out (V9_SEL),a
         xor a
-        out (V9_REG),a
         ld (v9_r15),a
         ld (V9_HOLD),a
         ld (COLQ),a
@@ -428,13 +425,16 @@ s4_show:
         ld (s4wk3),hl
         ld a,l
         ld (s4wk3+2),a
-        ld a,(V9_VBL)
-        ld (M2V_T),a
+        ld c,0                  ; (ot5) layer A on D at the next VI
+        call s4_vw
         call s4_frm
-        di
-        call s4_rad
-        ei
+        call s4_vwo
         jp s4_msat
+s4_vw:  ld hl,X58_ARM           ; (ot5) the change of view, C = 0 or 1, handed to the V9990's frame routine (msx/v9k/v9winv.asm)
+        jr s4vw1
+s4_vwo: ld hl,X58_OLD           ; or done here, after the wait
+s4vw1:  ld a,FAR58_BANK
+        jp fx_far
 
 s4_rows:                        ; A = 0 (the round's end: its $30 with the first rows) or 3 (a new life): the closing's 61
         ld (M2V_CLM),a          ; frames (msx/v9k/v9text.asm m2_rows): the top's even rows from 0 and the bottom's odd from 239,
@@ -771,7 +771,7 @@ s4wm9:  pop hl
         pop bc
         ret
 s4w1_x: org s4w1_r+(s4w1_x-s4w1_s)
-        if s4w1_x > M4_LE+60h
+        if s4w1_x > M4_SW
         error "msx/v9k/v9shut4.asm: the walk passes its room"
         endif
 s4w2_r: org S4_W2
