@@ -6,7 +6,7 @@
 ; was torn. Now the registers wait in the RAM, and the frame routine writes them right after the VI, as it does with every picture of the play (docs/HW_V9990.md rule 8), whatever
 ; it has come amid: msx/v9k/v9r.asm vq_v calls V9_ILH behind the VI's flag, and V9_ILH ends in a jump to set_il (msx/v9k/v9boot.asm ilh_rom), which leads over M4_SW for that one
 ; frame.
-S9_FIRST:  equ 7                ; from this map on: round 9. Rounds 4 to 8 (maps 4, 3, 5, 6) wait and write as they did (av_old)
+S9_FIRST:  equ 3                ; from this map on: rounds 5, 4, 7, 8, 9 (maps 3 to 7), all that these windows serve. With 7 round 9 alone has it: the others wait and write as they did (av_old)
 
 av_arm:                         ; C = 0: the next VI puts layer A on D, the shutter's bitmap; 1: on its own view again, and the play's backdrop.
         push bc                 ;   The wait for that VI (s4_frm) is the caller's: vo_t is set here, in one piece with the jump
