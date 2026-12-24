@@ -141,11 +141,12 @@ TUNES = {"far3.asm fr_cycle": "x_front", "far3.asm fr_story": "x_front", "far15.
          "far12.asm ar_s3": "in a round (the MSX2 edition's)", "opl4/oki.asm ok_jg": "in a round (the clear's jingle)", "opl4/pwdet.asm pwt_pf": "the watch: the tune playing, again",
          "opl4/pwmon.asm mky1": "a test build's sound key F3: the tune playing, again",
          "far2.asm x_flow_go": "in a round (the last life)", "far2.asm fg_over": "in a round (the MSX2 edition's)", "v9k/v9text.asm m2_over": "in a round (the last life)",
-         "v9k/v9shut4.asm sh_over": "in a round (the last life)"}
+         "v9k/v9shut4.asm sh_over": "in a round (the last life)", "v9k/v9ed9.asm e9_tune": "in a round (round 9's $38 at T + 63, $39 behind ED-209's end; the fade by it too)"}
 
 
 # every place that asks for a tune's fade, and who waits behind it (docs/HW_OPL4.md G4: map 1's order, nobody; tests/test_eq1s.py runs the three others)
-FADES = {"ed209.asm etw_go": "map 1's ED-209, after et_wait's records", "far8.asm vt_fade": "map 2's van, van.asm vt_set after vt_who's", "far11.asm b4_wait": "round 4's vehicles, after b4_who's",
+FADES = {"v9k/v9ed9.asm e9_t": "round 9's boss point: nobody is waited for, the tune comes 63 ticks later whoever still waits (msx/v9k/v9ed9.asm x9_tick counts them)",
+         "ed209.asm etw_go": "map 1's ED-209, after et_wait's records", "far8.asm vt_fade": "map 2's van, van.asm vt_set after vt_who's", "far11.asm b4_wait": "round 4's vehicles, after b4_who's",
          "far25.asm kr_wait": "round 5's crane, after W5_N's", "ed25.asm x_e25_vt": "not in this edition yet", "boss5.asm b5wt1": "round 7's boss, after W7_N's, 600 ticks at the most: whoever waits longer comes in with the boss's own tune on", "v9k/v9boss8.asm b6wt1": "round 8's robots, the same", "boss6.asm x_b6_vt": "not in this edition yet"}
 
 

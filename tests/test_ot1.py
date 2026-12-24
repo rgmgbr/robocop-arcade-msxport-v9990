@@ -24,12 +24,13 @@ import test_oc1 as oc1  # noqa: E402  (round 8's readers of the program and of m
 PROG, HIT, TOUCH = oc1.PROG, oc1.HIT, oc1.TOUCH
 SPAWNS, SOLIDS, GROUND, MUZZLES = 0x10708, 0x1B01A, 0x2008C, 0x6BB6
 THUG, BAR, SPIKE, BEAM, ROBOT, THROWER, TURRET, POD, MISSILE, KIDNAPPER, PRESIDENT = 0x01, 0x11, 0x17, 0x18, 0x1C, 0x1D, 0x1F, 0x25, 0x26, 0x27, 0x28
-FLAGS = {"J4B": 0, "J5B": 0, "J7B": 0, "J78": 0, "J8B": 0, "J5S": 0, "V9K": 1, "V9R8": 0}     # the type bank that map 7 has today: msx/far6.asm's first copy
+FLAGS = oc1.FLAGS                                                           # the type bank of map 7 too, since ot4: msx/far52.asm
 
 # {what: (the port's, the arcade's)}: build/archive/ot1/rules.md 1.1, 1.2, 1.4, 1.6 to 1.8, 2 and 3. The dome robots' number: the most that MAME showed at once.
-KNOWN = {"thugs come out of its doors": (0, 1), "dome robots at a time": (1, 8), "a dome robot's box": ((0, -30, 8, 30), (0, -16, 8, 16)), "ED-209's guns and boxes, %": (80, 100),
+# ED-209's, the missiles' and the kidnapper's are the MSX2 edition's files': this edition's are msx/v9k/v9ed9.asm (ot5), held against MAME by tools/v9k/ot5/fight9.py
+KNOWN = {"dome robots at a time": (1, 8), "ED-209's guns and boxes, %": (80, 100),
          "his hits on ED-209 send $1D": (1, 0), "the clock stops at ED-209's end": (1, 0), "the missile's sound $21 is in the ROM": (0, 1), "the kidnapper's muzzle": ([(30, -47)] * 3 + [(46, -42)], [(36, -46)] * 2 + [(36, -47), (50, -46)]),
-         "his fist kills the kidnapper": (0, 1), "the kidnapper's ticks of dying": (24, 29), "the lowest y of a turret's shell": (512, 380)}
+         "his fist kills the kidnapper": (0, 1), "the kidnapper's ticks of dying": (24, 29)}
 
 
 def muzzle(prog, typ, kind=1):
@@ -60,13 +61,14 @@ def port(src):
     box = nums(oc1.data(types, oc1.data(types, oc1.data(types, "tr_1c")[4])[0])[1:5])
     guns = [abs(v) for lb in ("e5_gun_at", "e5_muzzle", "e5_tubes", "e5_bhd") for v in nums(oc1.data(ed, lb))]
     dx, dy = (nums(re.findall(rf"\n\s+ld {r},(-\d+)", oc1.part(kid, "k7_fire", "k7f0"))) for r in "cb")
-    shell = re.search(r"\nj7_sp:.*?\n\s+if J8B.*?\n\s+ld a,\(ix\+7\)\n\s+cp (\d+)", "\n".join(ln.split(";")[0].rstrip() for ln in src["v9gate5.asm"].split("\n")), re.S)
+    shell = re.search(r"\nj7_sp:.*?\n\s+if J8B.*?\n\s+ld a,\(ix\+7\)\n\s+cp (\d+).*?\n\s+cp 7\n\s+ret nz\n\s+ld a,\(ix\+6\)\n\s+cp (\d+)-256\n", "\n".join(ln.split(";")[0].rstrip() for ln in src["v9gate5.asm"].split("\n")), re.S)
     cut = {int(v, 16) for v in re.findall(r"^CMD = (0x[0-9A-Fa-f]+)", src["samples"], re.M)} | {int(v, 16) for v in re.findall(r"0x[0-9A-Fa-f]{2}", re.search(r"STAGE_CMDS = \{(.*?)\}", src["samples"], re.S)[1])}
-    return {"thugs come out of its doors": int(oc1.data(types, "o1_maps")[6]), "dome robots at a time": int(re.search(r'environ\.get\("RB_CAP", "(\d+)"\)', src["mkrom.py"])[1]),
+    door = oc1.data(types, "o1_maps")[6]
+    return {"thugs come out of its doors": int(FLAGS.get(door, door)), "dome robots at a time": int(re.search(r'environ\.get\("RB_CAP", "(\d+)"\)', src["mkrom.py"])[1]),
             "a dome robot's box": tuple(box), "ED-209's guns and boxes, %": sum(guns), "his hits on ED-209 send $1D": int("01Dh" in oc1.part(ed, "e5_hits", "e5_touch")),
             "the clock stops at ED-209's end": int("ld (t_run),a" in oc1.part(ed, "e5_fight", "e5f_die")), "the missile's sound $21 is in the ROM": int(0x21 in cut),
             "the kidnapper's muzzle": [(-dx[0], dy[0])] * 3 + [(-dx[1], dy[1])], "his fist kills the kidnapper": int("fist_box" in oc1.part(end, "x_k7h", "xk7_box")),
-            "the kidnapper's ticks of dying": 1 + int(re.search(r"ld a,(\d+)\n\s+ld \(k7_n\),a", oc1.part(end, "x_k7h", "xk7_box"))[1]), "the lowest y of a turret's shell": 256 * int(shell[1])}
+            "the kidnapper's ticks of dying": 1 + int(re.search(r"ld a,(\d+)\n\s+ld \(k7_n\),a", oc1.part(end, "x_k7h", "xk7_box"))[1]), "the lowest y of a turret's shell": 380 if int(shell[2]) > 387 else 256 * int(shell[1])}      # (map 7's own line: shells at 380 to 387 are the top row's turrets')
 
 
 def arcade(prog):
@@ -188,8 +190,12 @@ class ArcadeRound9(unittest.TestCase):
         self.prog[oc1.SOUND + POD] = 2                                  # another arcade: one difference less
         self.assertEqual(set(KNOWN) - set(differences(port(src), arcade(self.prog))), {"his hits on ED-209 send $1D"})
         real = arcade(PROG.read_bytes())
-        for f, old, new, told in (("far6.asm", r"(\no1_maps:\s+if M6_ON[^\n]*\n\s+db 0, 1, J5B, 1, 1, 1, )0", r"\g<1>1", "thugs come out of its doors"), ("far6.asm", r"\n        dw tb_0f, 0", "\n        dw tb_1c, 0\ntb_1c: dw tbx1c\ntbx1c: db 1, 0,-16,8,16\n", "a dome robot's box"),
-                                  ("mkrom.py", r'"RB_CAP", "1"', '"RB_CAP", "8"', "dome robots at a time"), ("ed25.asm", r"01Dh", "0", "his hits on ED-209 send $1D"),
+        for f, old, new, told in (("far6.asm", r"(\no1_maps:\s+if M6_ON[^\n]*\n\s+db 0, 1, J5B, 1, 1, 1, )J8B", r"\g<1>0", "thugs come out of its doors"), ("far6.asm", r"(\ntbx1c:\s+db 1, 0,)-16", r"\g<1>-30", "a dome robot's box"),
+                                  ("v9gate5.asm", r"cp 396-256", "cp 380-256", "the lowest y of a turret's shell")):                                # what is mended, spoilt again
+            text, n = re.subn(old, new, src[f])
+            self.assertEqual(n, 1, old)
+            self.assertEqual(set(differences(port({**src, f: text}), real)) - set(KNOWN), {told}, told)
+        for f, old, new, told in (("mkrom.py", r'"RB_CAP", "1"', '"RB_CAP", "8"', "dome robots at a time"), ("ed25.asm", r"01Dh", "0", "his hits on ED-209 send $1D"),
                                   ("ed25.asm", r"ld \(t_run\),a", "nop", "the clock stops at ED-209's end"), ("samples", r"\Z", "\nCMD = 0x21\n", "the missile's sound $21 is in the ROM"),
                                   ("kid27e.asm", r"\n\s+ld a,23(\n\s+ld \(k7_n\),a)", r"\n        ld a,28\1", "the kidnapper's ticks of dying"), ("kid27e.asm", r"(\nxk7h1:)", r"\n        call fist_box\1", "his fist kills the kidnapper")):    # ... and each mended in turn
             text, n = re.subn(old, new, src[f])
