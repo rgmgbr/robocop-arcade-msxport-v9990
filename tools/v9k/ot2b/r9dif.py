@@ -4,7 +4,8 @@
 1. The places and pictures: for each thing that stands in one list alone the nearest of its kind in the other one's rest: how far its picture's number, x, y and hit flash are away (the
    ROM's less MAME's), counted; "none": the other list has nobody left of that kind. A lift, its cage and RoboCop on it move with the ROM's tick before they are drawn, MAME's cells are the
    tick before's: 2 dots.
-2. The depth: of the things that both lists hold, the dots where another one is in front, by pairs (who is in front in MAME, who in the ROM): in how many ticks, how many dots, the most in one."""
+2. The depth: of the things that both lists hold, the dots where another one is in front, by pairs (who is in front in MAME, who in the ROM): in how many ticks (and of these with no line over 16 sprites: elsewhere it is what
+   gives way), how many dots, the most in one."""
 import argparse
 import collections
 import sys
@@ -91,9 +92,10 @@ class Dif(r9pix.Check):
             if sa[i] != sb[j]:
                 got[self.kind(sa[i][0]), self.kind(sb[j][0])] += 1
         for k, n in got.items():
-            u = self.d_over.setdefault(k, [0, 0, 0])
+            u = self.d_over.setdefault(k, [0, 0, 0, 0])
             u[0] += 1
             u[1] += n
+            u[3] += self.res[-1][7] <= 16
             if n > u[2]:
                 u[2], self.d_overx[k] = n, t
 
@@ -111,8 +113,8 @@ def main():
         print(f"{run}: {c.arc['ticks']} ticks; in both lists {sum(c.both.values())}")
         for k, v in sorted(c.d_off.items(), key=lambda q: (q[0][0], -q[1]))[:z.most]:
             print(f"  {k[0]:8s} {str(k[1:]):28s} {v:5d}; first", *c.d_offx[k][:2])
-        for k, (n, d, m) in sorted(c.d_over.items(), key=lambda q: -q[1][1])[:24]:
-            print(f"  in front: MAME {k[0]}, the ROM {k[1]}: {n} ticks, {d} dots, the most {m} at tick {c.d_overx[k]}")
+        for k, (n, d, m, f) in sorted(c.d_over.items(), key=lambda q: -q[1][1])[:24]:
+            print(f"  in front: MAME {k[0]}, the ROM {k[1]}: {n} ticks ({f} with no full line), {d} dots, the most {m} at tick {c.d_overx[k]}")
         sys.stdout.flush()
 
 
