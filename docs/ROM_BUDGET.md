@@ -736,7 +736,8 @@ were never changed.
 - **One bank of code:** FAR57 (msx/v9k/v9pic9.asm: the layers, the ring, the grid, the lifts' cages, the top row's names, bank 3's colours, the windows' pens), 2,805 bytes. FAR55 holds
   the rest that round 9 draws, 3,525 bytes: round 8's drawing (v9mach8.asm, v9pic8.asm) assembled once more, without what FAR57 does instead. FAR54 (the crowd, the HUD, the loader) has
   7,734 bytes, 458 left.
-- **Two banks of data:** V9H9, 16,384 bytes. Free banks: 15, 223 to 227.
+- **Two banks of data:** V9H9, 16,384 bytes. With OTS's sounds (the section after this one) **no bank is free any more:** 255 of 256 hold data, and 255 stays empty (a card that holds 255 banks does not
+  have it). What comes next lives in what is left: code behind FAR57 (5,387 bytes), FAR55 (4,667), FAR58 (4,179) and FAR54 (458); data in the rooms for streams below.
 - **Ten streams,** 21,944 bytes: the set-up unpacks each once. They stand behind other blobs (`V9R9TAILS`: the first of the scenery's behind V8RB1, bank 118) and in the rooms of
   `V9R9ROOMS`. The room behind round 8's drawing bank begins at 1B40h now (FAR53 grew by 131 bytes: the gun's flash); 46,244 bytes of rooms are left for later streams.
 - **Two rooms were none:** BANK+61:1800*2 and BANK+190:1800 (the last 2 KB of the OPL4 streams' pages). tools/mkrom.py gives those pages their banks only while each is empty to its end.
