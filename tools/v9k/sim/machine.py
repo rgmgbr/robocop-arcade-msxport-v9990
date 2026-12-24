@@ -78,7 +78,8 @@ class Build:
 
 class Machine:
     """a machine just powered: opl 1 with an OPL4; phase: how many lines the V9990's frame stands behind the V9958's; noise: 0 its memories full of zeros, else of bytes by chance (the main
-    memory, the V9990's memory and palette, the OPL4's memory) as a real one's are; slow: the processor slower by so many per cent"""
+    memory, the V9990's memory and palette, the OPL4's memory) as a real one's are; slow: the processor slower by so many per cent; WAVE (below): the KB of the OPL4's wave memory"""
+    WAVE = 256                                                              # (128: with its mirrors behind it, up to 4 MB, as a cartridge's)
 
     def __init__(self, build, opl=1, phase=0, noise=0, slow=0, _of=None):
         self.L, self.b, self.br = library(), build, {}
@@ -96,6 +97,12 @@ class Machine:
             self.L.m_fill(self.m, noise)
         if slow:
             self.L.m_set(self.m, 12, slow)
+        if self.WAVE == 128:
+            self.L.m_set(self.m, 21, 0x1FFFF)
+
+    def wave(self, a, n):
+        """n bytes of the OPL4's wave memory from 200000h + a"""
+        return C.string_at(self.L.m_ptr(self.m, 16) + a, n)
 
     def __del__(self):
         if getattr(self, "m", None):
