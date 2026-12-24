@@ -97,7 +97,14 @@ static inline void memcost(M *m, u16 a) {
     else m->t += pg != m->lastpg ? 2 * TK : TK;
     m->lastpg = pg;
 }
-static inline u8 rd(M *m, u16 a) { memcost(m, a); if (a == 0xFFFF && (m->a8 >> 6) == 3) return ~m->ss3; return m->rm[a >> 13][a & 8191]; }
+#ifdef COVER             /* (ot0) tools/v9k/ot0/deadrun.py: which bytes of the cartridge are fetched (1), read at A000h-BFFFh, where the far banks' code reads its own (2), and read elsewhere (4) */
+static u8 COV[256 * 8192];
+static inline void cov(M *m, u16 a, int k) { const u8 *p = m->rm[a >> 13] + (a & 8191); if (p >= m->rom && p < m->rom + sizeof COV) COV[p - m->rom] |= k == 1 ? 1 : a >> 13 == 5 ? 2 : 4; }
+void *m_cover(void) { return COV; }
+#else
+#define cov(m, a, k)
+#endif
+static inline u8 rd(M *m, u16 a) { memcost(m, a); if (a == 0xFFFF && (m->a8 >> 6) == 3) return ~m->ss3; cov(m, a, 2); return m->rm[a >> 13][a & 8191]; }
 static inline u8 pk(M *m, u16 a) { return m->rm[a >> 13][a & 8191]; }
 #define MKN 16
 static Kn *kn(M *m) {                                           /* this round's sums */
@@ -158,7 +165,7 @@ static inline void wr(M *m, u16 a, u8 v) {
     if (m->ext[a >> 13] == 2) cartwr(m, a, v);
     else fault(m, "a write to no RAM", a);
 }
-static inline u8 fetch(M *m) { u16 a = m->pc++; memcost(m, a); return m->rm[a >> 13][a & 8191]; }
+static inline u8 fetch(M *m) { u16 a = m->pc++; memcost(m, a); cov(m, a, 1); return m->rm[a >> 13][a & 8191]; }
 static inline u16 fetch16(M *m) { u8 l = fetch(m); return l | fetch(m) << 8; }
 
 /* --- the V9990 */

@@ -709,6 +709,17 @@ were never changed.
 - **Against the build before, of the banks that rounds 1 to 7 run** only these differ, each in the choice of a bank by the map or in a bank's number: 14 (FAR35, 31 bytes), 28 (FAR2, 62), 30 (FAR4, 1), 33 (FAR7, 26), 45 (FAR19, 1), 50 (FAR24, 16), 56 (FAR30, 1), 60 (FAR34, 16), 137 (FAR45, 31), 160 (FAR36, 37).
 - **FAR34 has 10 bytes left and FAR35 5:** the next round's choices need a place of their own.
 
+## Measured: V9990 edition, ot0, the room for round 9 (2026-12-23)
+
+- **Ten whole banks and 79 KB of places,** out of a ROM that held data in every bank. No byte that any earlier round runs or reads moved inside its bank; only banks' numbers changed.
+- **Whole banks moved, by their numbers alone** (tools/mkrom.py --late, --move): FAR35 to 58, FAR52 to 23, FAR53 to 24, round 4's streams V4A to 128-131. Free then: 10 to 15 side by side, 23 and 24, 178 and 179 right behind round 8's head.
+- **Dead stretches** (tools/v9k/ot0/dead.txt, tools/mkrom.py --dead): code of the far banks that only the MSX2 edition or the V9958's drawing runs. It is left out where it lay: a ret at its start, the rest a room for streams, pieces and sounds. Every line names its first and last label and says why; mkrom stops when a name stands elsewhere or a set-up copies a piece of it into the RAM.
+- **Two far banks in one** (--join): FAR12's living code stands in FAR18's bank and FAR27's in FAR16's, at their own places, in stretches that are dead there.
+- **Round 9's head shares round 8's** (--next V9H9=V9H8): its own two banks stand right behind round 8's five, so that a table's bank is a fixed distance away and no read costs a T-state more. V9H9_BANK = V9H8_BANK + 5.
+- **The proof that the stretches are dead:** tools/v9k/ot0/deadrun.py plays games by chance on the small machine, which records every byte of the cartridge that is fetched or read. In 108 games of all rounds, the front and the ending (72 on the F5 twin, 36 on the plain build; about ten hours of play) no byte of any of the 38 stretches ran, and none was read as a table; of what is left of those banks a third ran. What the games do not reach is held by the reasons in the list.
+- **Looked at and left** (the reserve, should a bank be wanted): FAR14 into FAR17; the set-ups' copies of page 0 and of the rules as streams: two banks for 14.4 KB of places, 2 KB net, for a reader in three set-ups. A head shared with rounds 5 or 7 has no place in a 256 KB machine's RAM: all sixteen segments are full in play.
+- **What is left after round 9:** no whole bank; the places that tools/mkrom.py prints at a build's end.
+
 ## Measured: V9990 edition, ot2, round 9's code (2026-12-23)
 
 - **Four banks** (`V9R9BANKS`, behind round 9's head's place; the numbers move with the list):

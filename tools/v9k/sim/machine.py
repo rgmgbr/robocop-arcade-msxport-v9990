@@ -30,20 +30,20 @@ STATE = ("front_mode", "st_map", "flow", "V9_HOLD", "STY_N", "STY_X", "STY_Y", "
 _lib = None
 
 
-def library():
-    """machine.c compiled (once for each state of the source); None without a C compiler"""
+def library(flags=()):
+    """machine.c compiled (once for each state of the source, and of the compiler's FLAGS when the first call gives some: ot0/deadrun.py); None without a C compiler"""
     global _lib
     if _lib:
         return _lib
     src = HERE / "machine.c"
-    out = Path(os.environ.get("BUILD") or ROOT / "build") / "sim" / f"machine-{hashlib.sha256(src.read_bytes()).hexdigest()[:12]}.so"
+    out = Path(os.environ.get("BUILD") or ROOT / "build") / "sim" / f"machine-{hashlib.sha256(src.read_bytes() + ' '.join(flags).encode()).hexdigest()[:12]}.so"
     if not out.exists():
         cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
         if not cc:
             return None
         out.parent.mkdir(parents=True, exist_ok=True)
         tmp = out.with_suffix(f".{os.getpid()}")
-        subprocess.run([cc, "-O2", "-w", "-shared", "-fPIC", "-o", str(tmp), str(src)], check=True)
+        subprocess.run([cc, "-O2", "-w", *flags, "-shared", "-fPIC", "-o", str(tmp), str(src)], check=True)
         tmp.replace(out)
     lib, i, q = C.CDLL(str(out)), C.c_int, C.c_int64
     for n, r, a in (("m_new", P, [P, i, i]), ("m_free", None, [P]), ("m_clone", P, [P]), ("m_run", i, [P, q, q]), ("m_brk", None, [P, i, i]), ("m_peek", i, [P, i]), ("m_poke", None, [P, i, i]),
