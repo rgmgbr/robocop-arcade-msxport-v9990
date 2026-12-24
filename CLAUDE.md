@@ -53,8 +53,10 @@ edition, including the two workspace rules the user set aside for it.
   - Round 7, the OMNI headquarters (the code's map 5, the user's "mapa 7"), is whole since test ROM 65 (66 mends its last fight) and waits for the
     user's test. Its plan: `docs/V9990_ROUND7_PLAN.md`; its known differences: test ROM 66's notes.
   - Round 8, the inside of OMNI's building (the code's map 6, the user's "mapa 8"), is whole since test ROM 67 and waits for the
-    user's test. Its plan: `docs/V9990_ROUND8_PLAN.md`; its known differences: test ROM 67's notes. Next: round 9 (the
-    code's map 7, the user's "mapa 9"), the last one.
+    user's test. Its plan: `docs/V9990_ROUND8_PLAN.md`; its known differences: test ROM 67's notes.
+  - Round 9, OMNI's tower (the code's map 7, the user's "mapa 9"), the last one, and the arcade's ending are whole since test ROM
+    68 and wait for the user's test: the whole game can be played, from START to THE END. Its plan:
+    `docs/V9990_ROUND9_PLAN.md`; its known differences: test ROM 68's notes.
 - **Map 4, the junk yard (round 4), is finished as test ROM 56 has it** (the user, 2026-12-19: "a rom 56 ficou perfeita.
   continue o port para o proximo nivel"). Its plan and steps: `docs/V9990_MAP4_PLAN.md`; its known differences: test ROM 56's
   notes.

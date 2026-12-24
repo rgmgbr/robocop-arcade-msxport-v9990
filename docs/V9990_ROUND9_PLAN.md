@@ -1,7 +1,7 @@
 # Round 9, the OMNI tower, and the ending, on the V9990: the plan (2026-12-23)
 
 The user, 2026-12-22: "Que tal continuarmos o port baseando nas regras de desenho do mapa 1 e OPL4 validados no hardware para continuar
-sem ficar parado, ao menos?" Rounds 5 to 8 are whole (test ROM 67) and wait for the user's own test; a fault told of them goes first.
+sem ficar parado, ao menos?" Rounds 5 to 8 are whole (test ROM 67), round 9 and the ending too since test ROM 68, and wait for the user's own test; a fault told of them goes first.
 
 **The names:** the arcade's round 9 is the user's "mapa 9" and **the code's map 7** (`st_map` 7), the last one. This plan says "round 9" for the
 round and "map 7" for the code. After it the arcade shows **the ending** (its round 10, map 8 in its tables: no play) and then the name entry.
