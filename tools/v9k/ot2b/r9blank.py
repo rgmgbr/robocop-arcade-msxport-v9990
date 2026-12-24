@@ -2,7 +2,7 @@
 """r9blank.py PREFIX [MODE...] [--opl 0|1] [--drift D] [--slow P] [--only blank|band] (ot2b, 2026-12-24): round 9's two races with the V9990's beam, at their worst.
 
 blank: on which line the blank's work is over (the scroll, the sprites' table, then the queue of names: the ring's rows, the beams, the spike, the lifts' cages, the front's and the fight's
-names), by the bytes that the queue held (tools/v9k/oc2b/r8blank.py). The next picture's first line comes on 262.
+names), by the bytes that the queue held (tools/v9k/oc2b/r8blank.py); with --slow on a processor so many per cent slower. The next picture's first line comes on 262.
 band: how late the bottom band writes its colours, and how late it may (tools/v9k/oc2b/r8band.py).
 MODE: a course of tools/v9k/ot2/r9pilot.py, or rowN, looseN, dropN (r9walk.py). The two chips' frames slip past one another by D lines a tick, so that the V9958's interrupts come at every
 place of the V9990's frame. Exit 1 when a band came too late, or a blank's work ended behind line 261."""
@@ -26,7 +26,11 @@ class Build(machine.Build):
         return super().far(54 if n == 50 else n)
 
 
+SLOW = [0]
+
+
 def course(m, mode, fill=True):
+    m.L.m_set(m.m, 12, SLOW[0])                                 # (--slow: the processor by so many per cent)
     return (r9walk.PILOT(mode) if mode.startswith(("loose", "row", "drop")) else Course9)(m, mode, fill=fill)
 
 
@@ -58,7 +62,7 @@ def main():
     ap.add_argument("--slow", type=int, default=0)
     ap.add_argument("--only", choices=("blank", "band"))
     z = ap.parse_args()
-    bad, may = False, spare()
+    bad, may, SLOW[0] = False, spare(), z.slow
     print("the bottom band's lines to spare:", may)
     for mode in z.modes:
         head = f"{mode}, {'with' if z.opl else 'without'} an OPL4"
