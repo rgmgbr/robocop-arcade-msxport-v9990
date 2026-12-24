@@ -3,7 +3,7 @@
 
 What round 9's crowd gate (msx/v9k/v9gate9.inc) holds, on which floor and for how long, and a watch over it in the small machine, a look a tick.
     RUN     a run of MAME's (n9n ...): the port plays by its keys (tools/v9k/ot4/r9cmp.py, his place put right at every parting), and MAME's crowd in view at the same tick stands beside the port's
-    COURSE  one of tools/v9k/ot2/r9pilot.py's (clear, quiet, lifts, back, idle; lifts:5:0 with noise 5 and no OPL4)
+    COURSE  one of tools/v9k/ot2/r9pilot.py's (clear, quiet, lifts, back, idle; lifts:5:0 with noise 5 and no OPL4), or lives: the way up without a shot, a life lost on every floor
     --games N games by chance from the 9 key: a course whose keys are taken over again and again by others for a while, with an OPL4 or without, on slower processors, with and without his energy filled
     --off   everybody at once, as in the arcade; --who: each record that waited
 
@@ -72,6 +72,7 @@ class Watch:
         self.m, self.g, self.gate = m, m.b.g, gate
         self.T, self.R, self.B, self.recs = {}, {}, [], None
         self.was, self.wait, self.made, self.idx = {}, set(), 0, 0
+        self.died, self.st = [], 0                                                          # the floors where he lost a life
         self.held, self.early, self.bodies, self.stood, self.E = collections.Counter(), 0, 0, collections.Counter(), []
         g = self.g
         self.at = [g["sl_blk"] + g["SL_LEN"]] + [g[a] + g["SL_LEN"] * i for a, n in (("XS7_A", "XS_N2"), ("XS_BB", "XS_N2B"), ("XS7_B", "XS_N7")) for i in range(g[n])]
@@ -96,6 +97,9 @@ class Watch:
                 b = m.peek(a, g["SL_LEN"]).to_bytes(g["SL_LEN"], "little")
                 w = lambda q: b[f[q]] | b[f[q] + 1] << 8                                                                          # noqa: E731
                 here[i] = (b[f["type"]], w("x"), w("y"), b[f["frame"]], b[f["dead"]], b[f["dstep"]], b[f["dtick"]], b[f["act"]])
+        if st == 6 and self.st != 6:
+            self.died.append(NAMES[floor(y)])
+        self.st = st
         # the lines
         if not ed:
             v = np.zeros(212 + 400, int)
@@ -173,7 +177,7 @@ def told(name, w, tr=None, who=True):
             by["all"].append(r)
     k = sum(len(v) for f, v in by.items() if f != "all")
     out.append(f"{name}: {k} ticks; {sum(1 for r in w.R.values())} records waited, {sum(1 for r in w.R.values() if r[2])} of them came; {w.bodies} bodies lay down, {w.early} gone early, "
-               f"bent for want of room {sum(w.held.values())} ticks; the fullest line {max([r[4] for r in w.T.values()] or [0])}")
+               f"bent for want of room {sum(w.held.values())} ticks; the fullest line {max([r[4] for r in w.T.values()] or [0])}" + (f"; lives lost on {' '.join(w.died)}" if w.died else ""))
     for f in [f for f in (*NAMES, "fight", "all") if f in by]:
         r = by[f]
         s = [q[1] for q in r if q[1]]
@@ -206,6 +210,8 @@ def mame(prefix, run, gate=True):
 def course(prefix, mode, seed=None, gate=True):
     """a course of the pilot's ("lifts:5:0": with that noise, with an OPL4 or without); SEED: by chance"""
     mode, _, how = mode.partition(":")
+    lives = mode == "lives"
+    mode = "quiet" if lives else mode
     import r9pilot
     from machine import Build, Machine, enter
     r = random.Random(seed)
@@ -219,7 +225,7 @@ def course(prefix, mode, seed=None, gate=True):
     keys = ("", "L", "R", "U", "D", "LF", "RF", "UF", "F", "F", "P", "RP", "LP", "J", "LJ", "RJ", "DF")
 
     class C(r9pilot.Course9):
-        left, other = 0, ""
+        left, other, here, at, low = 0, "", 0, "", False
 
         def read(self):
             super().read()
@@ -228,6 +234,16 @@ def course(prefix, mode, seed=None, gate=True):
                 if not gate:
                     m.poke("W7_OFF", 1)
             self.watch.tick(self.n)
+            if lives:                                                                       # (60 ticks on each floor, then the next touch takes his life)
+                f, st = NAMES[floor(self.y)], m.peek("r_state")
+                self.here = self.here + 1 if f == self.at else 0
+                self.at = f
+                self.low |= self.here > 60 and f not in self.watch.died and f not in ("fight", "row") and not m.peek("ED_PH")
+                if self.low and st != 6:
+                    m.poke("r_energy", 1)
+                    m.poke("lives", 3)
+                if st == 6:
+                    self.low = False
 
         def step(self):
             k = super().step()

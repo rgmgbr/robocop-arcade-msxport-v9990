@@ -171,10 +171,10 @@ g9_on:  ld l,(iy+en_y-en_on)    ; IY -> a slot: CY on the floor G8_FY (BC, DE, H
         ld a,(iy+en_type-en_on)
         cp 002h
         jr z,g9o1
-        ld de,-56
-        or a
-        sbc hl,de
+        ld de,56
+        add hl,de
         ld de,112
+        or a
         sbc hl,de
         ret
 g9o1:   ld a,(G9_TOP)           ; who is thrown off, from G9_TOP px over the floor until his picture, 64 lines high, is through
@@ -305,9 +305,11 @@ g9d2:   ld a,(iy+en_dtick-en_on)
         jr z,g9d3               ; (its first tick)
         bit 2,d
         ret z
-        call g9_lin             ; he lies: something in view beside him that was not there before?
+g9d5:   call g9_lin             ; he lies: is there more beside him than there was? The one who has lain longest goes, he or another
         ret nc
-        ld (iy+0),0
+        ld hl,0
+        call g9_ol2
+        jr c,g9d5
         ret
 g9d3:   ld (iy+en_frame-en_on),d
 g9d4:   call g9_lin
@@ -399,8 +401,8 @@ g9w1:   ld hl,G9_SUM
 
 g9_old: push iy                 ; IY -> him (kept): CY the body beside him that has lain longest is gone
         pop hl
-        ld (G9_ME),hl
-        push hl
+g9_ol2: ld (G9_ME),hl           ; (HL 0: he may be the one)
+        push iy
         ld a,0FFh
         ld (G9_OT),a
         ld hl,g9_lie
