@@ -13439,4 +13439,4 @@ The second half of step ot2 (docs/V9990_ROUND9_PLAN.md, section 3): OT3's pictur
 
 **Rooms:** docs/ROM_BUDGET.md, "ot2b": no bank is free any more. The sprites' store has 44 places of 1,920 left, V9H9 154 bytes, FAR54 458.
 
-**In shared files:** msx/v9k/v9pic8.asm and v9mach8.asm's list of what gives way serve rounds 8 and 9 (`m8_flh`); round 8's other bytes stand as they were. Everything else is under `V9R9`. tools/v9k/ot3/ot3_sprites.py has the pictures above; build/v9k/r9 is made anew by it.
+**In shared files:** msx/v9k/v9pic8.asm and v9mach8.asm's list of what gives way serve rounds 8 and 9 (`m8_flh`); round 8's other bytes stand as they were. msx/v9k/v9rset.asm mpr0 (FAR30, once a set's load, every round's) asks for map 7's head by a call behind the bank's old end: four bytes, and the byte record of rounds 1 and 2 (tests/data/jy5_r12code.json) made again for them. FAR9 and FAR37 have another bank's number each. No other byte that rounds 1 to 8 run has changed; everything else is under `V9R9`. tools/v9k/ot3/ot3_sprites.py has the pictures above; build/v9k/r9 is made anew by it.

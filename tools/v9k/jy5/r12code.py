@@ -110,6 +110,8 @@ MEANT = [
     ("far30", "mp_row", 17, "mp_row", 18, "msx/v9k/v9rset.asm, a set-up: maps 5 and 6 leave here (ret nc), not 5 alone (ret z)"),
     # oc2b (2026-12-23), round 8's own head. Shown equal in play by tools/v9k/oc2/r8guard.py: rounds 1 and 2, every byte of a tick's memory, its picture and its time
     ("far30", "mpr0", 6, "mpb1", 30, "msx/v9k/v9rset.asm: whose head a map has, map 6's own: once a set's load, one question more, in the eight NOPs behind it"),
+    # (ot2b, 2026-12-24) in it, BC46h-BC49h: map 7 has a head of its own too, asked for by a call behind the bank's old end (mpr9) that maps 1 to 5 pass. Shown equal in play by
+    # tools/v9k/ot0/guard.py: rounds 1, 2, 4, 5 and 7, ten games beside test ROM 67, every byte of every tick, +0.0 us
     # ot0 (2026-12-23), room for round 9: numbers alone, where the motorcycle of round 1 stands. Shown equal in play by tools/v9k/ot0/guard.py (rounds 1, 2, 4, 5, 7 and 8,
     # 36 games beside test ROM 67: every byte of the memory at every tick but the moved places' own numbers) and tools/v9k/sim/chance.py --as
     ("far4", "ms_b1", 5, "ms_b1", 6, "msx/far4.asm: the motorcycle's bank: its sections by themselves (BIKEH), no longer in their old bank"),

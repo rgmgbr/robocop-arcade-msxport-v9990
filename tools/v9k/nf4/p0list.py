@@ -32,11 +32,13 @@ MORE = {8: ("FAR29",)}                                          # (banks whose e
 BOSS_IN = {8: 0xA009}                                           # (a boss's bank that holds the picture's routines too: a tick comes in by its first three entries, msx/far25.asm's order)
 OWN8 = {"FAR50", "FAR51", "FAR52", "FAR53"}
 TYPE5, TYPE, BOSS = ROUNDS[5][:3]
-ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47", "v9k/v9gate8.asm": "FAR51", "v9k/v9map8.asm": "FAR50"}   # (one source in several banks)
+ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47", "v9k/v9gate8.asm": "FAR51", "v9k/v9map8.asm": "FAR50"}   # (one source in several banks; the Makefile's FARn=!msx/... say it for the others)
 FLAGS = {"FAR6": (0, 0, 0, 0, 0), "FAR40": (1, 0, 0, 0, 0), "FAR44": (0, 1, 0, 0, 0), "FAR48": (0, 1, 1, 0, 1), "FAR43": (0, 1, 0, 0, 0), "FAR47": (0, 1, 1, 0, 1), "FAR51": (0, 0, 0, 1, 1), "FAR52": (0, 1, 0, 1, 1)}     # J4B, J5B, J7B, J8B, J78 (tools/mkrom.py jxb)
 R8 = {"FAR50", "FAR51", "FAR53"}                                  # (V9R8 1: tools/mkrom.py)
+R9 = {"FAR54", "FAR55", "FAR58"}                                  # (ot2b: V9R8 and V9R9 1)
 WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
-OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46", "FAR50", "FAR51", "FAR52", "FAR53"}      # the other rounds' type banks and gates (oc2: round 8's four banks), and the drawing of round 7's boss: never at A000h in this round's ticks
+OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46", "FAR50", "FAR51", "FAR52", "FAR53",
+          "FAR54", "FAR55", "FAR56", "FAR57", "FAR58"}                # the other rounds' type banks and gates (oc2: round 8's four banks; ot2b: round 9's and the ending's), and the drawing of round 7's boss: never at A000h in this round's ticks
 OTHER = OTHERS | {"FAR47", "FAR48", "FAR26"}
 STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump": "a ret in round 5 (j5_hook)", "robo_sprites": "never run in this edition", "x_mg_tick": "map 4's magnets",
         "picture": "the picture itself: page 0 is put back before it (t4_to)",
@@ -80,7 +82,7 @@ def choose(rnd):
 
 def kind(expr, bank):
     """S.v9k_kind, and the parts by a round's flag in a source that several banks are built from"""
-    v = {"V9R8": int(bank in R8)}
+    v = {"V9R8": int(bank in R8 | R9), "V9R9": int(bank in R9)}
     if bank in FLAGS:
         v.update(zip(("J4B", "J5B", "J7B", "J8B", "J78"), FLAGS[bank]))
         v["J5S"] = v["J5B"] - v["J78"]
@@ -133,6 +135,8 @@ class Graph:
         self.lint = S.Lint(src, makefile, build)
         self.lint.run()
         self.zero = page0_names(src, self.val)
+        # (ot2b: round 9's bank FAR54 has more of v9map7.asm's labels than round 7's FAR45, whose source it is)
+        self.made = {path: b for b, path in re.findall(r"\b(FAR\d+)=!msx/([\w/]+\.asm)", Path(makefile).read_text())}
         self.lines, self.where, self.order = collections.defaultdict(list), {}, []
         self.by_name = collections.defaultdict(list)
         self.placed = {}                                        # (om4) (a bank, `J5_SP: equ J5_AT+j5i_sp-j5_img`'s name) -> the label that it is the place in RAM of
@@ -162,6 +166,8 @@ class Graph:
             return f"FAR{m.group(1)}"
         if root in ROOTS:
             return ROOTS[root]
+        if self.made.get(root) in self.val:
+            return self.made[root]
         if root == "v9k/v9r.asm":
             return "PAGE0"                                      # (the renderer itself, assembled at 0100h)
         own = [x.group(1) for x in map(S.LABEL_RE.match, map(S.strip_comment, path.read_text(errors="replace").splitlines())) if x]

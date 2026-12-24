@@ -47,9 +47,13 @@ class Banks(unittest.TestCase):
         return [i for i, (x, y) in enumerate(zip(ok(a), ok(b))) if y and not x]
 
     def test_the_entries(self):
-        """round 9's banks have an entry wherever round 8's have one"""
-        for new, old, n in ((54, 50, 17), (55, 53, 11)):
-            self.assertEqual(self.heads(bank(self.rom, self.g, new), bank(self.rom, self.g, old), n), [], f"FAR{new} against FAR{old}")
+        """round 9's banks have an entry wherever round 8's have one; what FAR53 draws of a picture (its names, the layers' at the round's start, the windows' colours: the entries 6 to 8)
+        is FAR57's on round 9 (msx/v9k/v9pic9.asm, ot2b), and FAR55's sixth is ED-209's names"""
+        b = lambda n: bank(self.rom, self.g, n)                             # noqa: E731
+        self.assertEqual(self.heads(b(54), b(50), 17), [], "FAR54 against FAR50")
+        self.assertEqual(self.heads(b(55), b(53), 7), [], "FAR55 against FAR53")
+        self.assertEqual([i for i in self.heads(b(57), b(53), 9) if i > 5], [], "FAR57 against FAR53")
+        self.assertEqual([i for i in self.heads(b(55), b(53), 9) if i > 5], [7, 8])                       # (FAR55 has none of its own there: told)
         self.assertTrue(self.heads(bytes(0x2000), bank(self.rom, self.g, 50), 17))
 
     def layout(self, n, k):
@@ -105,18 +109,18 @@ class Part(unittest.TestCase):
         for cam in range(0, 256):
             for was in (0, 1):
                 want = 0 if cam == 0 else 1 if cam >= 4 else was
-                got = self.tick(cam, 0, 0, was, **k)
-                bad += [] if got == (want, was, 7, 259, cam, 0) else [("walk", cam, was, got)]
+                got = self.tick(cam, 0, 0, was, **k)                        # (the part that is shown, 9 before the tick, is the drawing's to write: ot2b)
+                bad += [] if got == (want, 9, 7, 259, cam, 0) else [("walk", cam, was, got)]
         for cam in range(256, 262):                                         # the boss point's tick: at 515 at once, whatever the step was
             got = self.tick(cam, 0, 0, 1, **k)
-            bad += [] if got == (2, 1, 0, 259, 259, 15) else [("boss point", cam, got)]
+            bad += [] if got == (2, 9, 0, 259, 259, 15) else [("boss point", cam, got)]
         for phase in (1, 2):
             for on in (0, 1, 2):
                 got = self.tick(259, phase, on, 2, **k)
-                bad += [] if got == (2, 2, 7, 512, 259, 0) else [("fight", phase, on, got)]
+                bad += [] if got == (2, 9, 7, 512, 259, 0) else [("fight", phase, on, got)]
             for on, cam in ((3, 259), (4, 259), (4, 300), (4, 512)):
                 got = self.tick(cam, phase, on, 2, **k)
-                bad += [] if got == (3, 2, 7, 512, cam, 0) else [("run", phase, on, cam, got)]
+                bad += [] if got == (3, 9, 7, 512, cam, 0) else [("run", phase, on, cam, got)]
         return bad
 
     def test_every_place_of_the_camera(self):
