@@ -758,3 +758,11 @@ were never changed.
 
 - **No new bank.** FAR51 (the gate, the hooks and the crowd's page of rounds 8 and 9) has 5,102 bytes of code now, 18 left before its room for streams, which begins at 1400h (`V9R9ROOMS`; 1000h before). A longer gate takes the next 1 KB of that room.
 - FAR52 (the types), FAR23, FAR27 and FAR28 let map 7 in by a changed comparison each. Nothing of C000h to FFFFh is taken.
+
+## Measured: V9990 edition, ot5, round 9's last fight, the rescue and the talk (2026-12-24)
+
+- **No new bank.** FAR55 has 4,823 bytes, 3,369 left (3,525 and 4,667 before): ED-209's names, the shots', the missiles' and the men's pictures, the talk's box and letters. FAR58, the rules and the windows' change of view (v9winv.asm, 130 bytes, for rounds 4 to 9), has 4,294 bytes, 3,898 left to C000h, 1,850 of them below B800h.
+- T9_talk.inc (tools/v9k/ot5/mktalk9.py: the talk's letters as names) is 46 bytes in FAR58.
+- **Page 0 in a picture (segment 9):** nothing new is taken. The queue of names `M8_NQ` has 533 bytes: 413 at the most in play with ED-209 on the stage (491 reckoned over every pair of his pictures; 520 are his), 529 without him, in the climb.
+- **Page 0 in a window (rounds 4 to 9):** `M4_SW`, 40 bytes at 1C20h, holds layer A's next view and the frame routine's piece that writes it; the walk's loop before it (`S4_W1`) must end there. 24 bytes are free behind it (1C48h to 1C5Fh).
+- FAR37 (the windows of rounds 4 to 9) has 6,233 bytes of its 6,272: 39 left, as before.
