@@ -27,10 +27,8 @@ THUG, BAR, SPIKE, BEAM, ROBOT, THROWER, TURRET, POD, MISSILE, KIDNAPPER, PRESIDE
 FLAGS = oc1.FLAGS                                                           # the type bank of map 7 too, since ot4: msx/far52.asm
 
 # {what: (the port's, the arcade's)}: build/archive/ot1/rules.md 1.1, 1.2, 1.4, 1.6 to 1.8, 2 and 3. The dome robots' number: the most that MAME showed at once.
-# ED-209's, the missiles' and the kidnapper's are the MSX2 edition's files': this edition's are msx/v9k/v9ed9.asm (ot5), held against MAME by tools/v9k/ot5/fight9.py
-KNOWN = {"dome robots at a time": (1, 8), "ED-209's guns and boxes, %": (80, 100),
-         "his hits on ED-209 send $1D": (1, 0), "the clock stops at ED-209's end": (1, 0), "the missile's sound $21 is in the ROM": (0, 1), "the kidnapper's muzzle": ([(30, -47)] * 3 + [(46, -42)], [(36, -46)] * 2 + [(36, -47), (50, -46)]),
-         "his fist kills the kidnapper": (0, 1), "the kidnapper's ticks of dying": (24, 29)}
+# (ot4 has taken out the dome robots' number, ots the missile's sound, ot5 ED-209's size and ring, the clock, the kidnapper's muzzle, his ticks of dying and the fist: nothing is left.)
+KNOWN = {}
 
 
 def muzzle(prog, typ, kind=1):
@@ -57,18 +55,21 @@ def nums(values):
 
 def port(src):
     with mock.patch.dict(oc1.FLAGS, FLAGS):
-        types, ed, kid, end = (oc1.plain(src[n]) for n in ("far6.asm", "ed25.asm", "kid27.asm", "kid27e.asm"))
+        types, ed, ram = (oc1.plain(src[n]) for n in ("far6.asm", "v9ed9.asm", "ram.inc"))
     box = nums(oc1.data(types, oc1.data(types, oc1.data(types, "tr_1c")[4])[0])[1:5])
     guns = [abs(v) for lb in ("e5_gun_at", "e5_muzzle", "e5_tubes", "e5_bhd") for v in nums(oc1.data(ed, lb))]
-    dx, dy = (nums(re.findall(rf"\n\s+ld {r},(-\d+)", oc1.part(kid, "k7_fire", "k7f0"))) for r in "cb")
+    muzzles = nums(oc1.data(ed, "k7_mz"))
+    dying = [re.search(r"ld a,(\d+)\n\s+ld \(k7_f\),a\n\s+ld \(k7_n\),a", oc1.part(ed, "k7_kill", "k7_box"))[1], *re.findall(r"ld \(hl\),(\d+)", oc1.part(ed, "k7_dead", "k7_gone"))]     # (each of his three pictures one tick more)
+    crowd = sum(int(re.search(rf"\n{n}:\s+equ\s+(\d+)", ram)[1]) for n in ("XS_N2", "XS_N7"))
     shell = re.search(r"\nj7_sp:.*?\n\s+if J8B.*?\n\s+ld a,\(ix\+7\)\n\s+cp (\d+).*?\n\s+cp 7\n\s+ret nz\n\s+ld a,\(ix\+6\)\n\s+cp (\d+)-256\n", "\n".join(ln.split(";")[0].rstrip() for ln in src["v9gate5.asm"].split("\n")), re.S)
-    cut = {int(v, 16) for v in re.findall(r"^CMD = (0x[0-9A-Fa-f]+)", src["samples"], re.M)} | {int(v, 16) for v in re.findall(r"0x[0-9A-Fa-f]{2}", re.search(r"STAGE_CMDS = \{(.*?)\}", src["samples"], re.S)[1])}
+    cut = {int(v, 16) for ln in re.findall(r"^[A-Z]+(?:, [A-Z]+)* = (0x[0-9A-Fa-f]{2}\b.*)", src["samples"], re.M) for v in re.findall(r"0x([0-9A-Fa-f]{2})\b", ln)}
+    cut |= {int(v, 16) for v in re.findall(r"0x[0-9A-Fa-f]{2}", re.search(r"STAGE_CMDS = \{(.*?)\}", src["samples"], re.S)[1])}
     door = oc1.data(types, "o1_maps")[6]
-    return {"thugs come out of its doors": int(FLAGS.get(door, door)), "dome robots at a time": int(re.search(r'environ\.get\("RB_CAP", "(\d+)"\)', src["mkrom.py"])[1]),
+    return {"thugs come out of its doors": int(FLAGS.get(door, door)), "dome robots at a time": min(8, 1 + crowd),         # (the crowd's places, as on map 6)
             "a dome robot's box": tuple(box), "ED-209's guns and boxes, %": sum(guns), "his hits on ED-209 send $1D": int("01Dh" in oc1.part(ed, "e5_hits", "e5_touch")),
-            "the clock stops at ED-209's end": int("ld (t_run),a" in oc1.part(ed, "e5_fight", "e5f_die")), "the missile's sound $21 is in the ROM": int(0x21 in cut),
-            "the kidnapper's muzzle": [(-dx[0], dy[0])] * 3 + [(-dx[1], dy[1])], "his fist kills the kidnapper": int("fist_box" in oc1.part(end, "x_k7h", "xk7_box")),
-            "the kidnapper's ticks of dying": 1 + int(re.search(r"ld a,(\d+)\n\s+ld \(k7_n\),a", oc1.part(end, "x_k7h", "xk7_box"))[1]), "the lowest y of a turret's shell": 380 if int(shell[2]) > 387 else 256 * int(shell[1])}      # (map 7's own line: shells at 380 to 387 are the top row's turrets')
+            "the clock stops at ED-209's end": int("(t_run),a" in oc1.part(ed, "x9_tick", "k7_init")), "the missile's sound $21 is in the ROM": int(0x21 in cut),
+            "the kidnapper's muzzle": list(zip(muzzles[::2], muzzles[1::2])), "his fist kills the kidnapper": int("fist_box" in oc1.part(ed, "k7_hits", "k7_kill")),
+            "the kidnapper's ticks of dying": sum(int(v) + 1 for v in dying), "the lowest y of a turret's shell": 380 if int(shell[2]) > 387 else 256 * int(shell[1])}      # (map 7's own line: shells at 380 to 387 are the top row's turrets')
 
 
 def arcade(prog):
@@ -114,9 +115,8 @@ def fight(ticks, him=HIM):
 
 
 def sources():
-    files = {n: (ROOT / "msx" / n).read_text() for n in ("far6.asm", "ed25.asm", "kid27.asm", "kid27e.asm")}
-    files["v9gate5.asm"] = (ROOT / "msx/v9k/v9gate5.asm").read_text()
-    files["mkrom.py"] = (ROOT / "tools/mkrom.py").read_text()
+    files = {n: (ROOT / "msx" / n).read_text() for n in ("far6.asm", "ram.inc", "v9k/v9gate5.asm", "v9k/v9ed9.asm")}
+    files = {n.split("/")[-1]: text for n, text in files.items()}
     files["samples"] = "\n".join(p.read_text() for p in [ROOT / "tools/msxsfx.py", *sorted((ROOT / "tools/v9k").glob("*/mkr*sfx.py"))])
     return files
 
@@ -187,20 +187,18 @@ class ArcadeRound9(unittest.TestCase):
     def test_the_port_against_the_arcade(self):
         src = sources()
         self.assertEqual(differences(port(src), arcade(self.prog)), KNOWN)
-        self.prog[oc1.SOUND + POD] = 2                                  # another arcade: one difference less
-        self.assertEqual(set(KNOWN) - set(differences(port(src), arcade(self.prog))), {"his hits on ED-209 send $1D"})
+        self.prog[oc1.SOUND + POD] = 2                                  # another arcade: one difference more
+        self.assertEqual(set(differences(port(src), arcade(self.prog))), {"his hits on ED-209 send $1D"})
         real = arcade(PROG.read_bytes())
         for f, old, new, told in (("far6.asm", r"(\no1_maps:\s+if M6_ON[^\n]*\n\s+db 0, 1, J5B, 1, 1, 1, )J8B", r"\g<1>0", "thugs come out of its doors"), ("far6.asm", r"(\ntbx1c:\s+db 1, 0,)-16", r"\g<1>-30", "a dome robot's box"),
-                                  ("v9gate5.asm", r"cp 396-256", "cp 380-256", "the lowest y of a turret's shell")):                                # what is mended, spoilt again
-            text, n = re.subn(old, new, src[f])
-            self.assertEqual(n, 1, old)
-            self.assertEqual(set(differences(port({**src, f: text}), real)) - set(KNOWN), {told}, told)
-        for f, old, new, told in (("mkrom.py", r'"RB_CAP", "1"', '"RB_CAP", "8"', "dome robots at a time"), ("ed25.asm", r"01Dh", "0", "his hits on ED-209 send $1D"),
-                                  ("ed25.asm", r"ld \(t_run\),a", "nop", "the clock stops at ED-209's end"), ("samples", r"\Z", "\nCMD = 0x21\n", "the missile's sound $21 is in the ROM"),
-                                  ("kid27e.asm", r"\n\s+ld a,23(\n\s+ld \(k7_n\),a)", r"\n        ld a,28\1", "the kidnapper's ticks of dying"), ("kid27e.asm", r"(\nxk7h1:)", r"\n        call fist_box\1", "his fist kills the kidnapper")):    # ... and each mended in turn
+                                  ("v9gate5.asm", r"cp 396-256", "cp 380-256", "the lowest y of a turret's shell"), ("ram.inc", r"(\nXS_N[27]:\s+equ\s+)\d", r"\g<1>2", "dome robots at a time"),
+                                  ("samples", r"\nUP, NAME = 0x21", r"\nUP, NAME = 0x22", "the missile's sound $21 is in the ROM"), ("v9ed9.asm", r"(\ne5_gun_at:[^\n]*\n\s+db )35,-74", r"\g<1>28,-59", "ED-209's guns and boxes, %"),
+                                  ("v9ed9.asm", r"\ne5h5:", "\ne5h5:   ld a,01Dh\n        call sfx", "his hits on ED-209 send $1D"), ("v9ed9.asm", r"(\n\s+)ld \(e5_dn\),a", r"\1ld (e5_dn),a\1ld (t_run),a", "the clock stops at ED-209's end"),
+                                  ("v9ed9.asm", r"(\nk7_mz:\s+db )36,-46", r"\g<1>30,-47", "the kidnapper's muzzle"), ("v9ed9.asm", r"(?s)(\nk7h4:.*?)call fist_box", r"\1nop", "his fist kills the kidnapper"),
+                                  ("v9ed9.asm", r"ld \(hl\),16(\s*\n\s+ret\s*\nk7_gone:)", r"ld (hl),11\1", "the kidnapper's ticks of dying")):               # what is right, spoilt
             text, n = re.subn(old, new, src[f])
             self.assertGreater(n, 0, old)
-            self.assertEqual(set(KNOWN) - set(differences(port({**src, f: text}), real)), {told}, told)
+            self.assertEqual(set(differences(port({**src, f: text}), real)), {told}, told)
 
     def test_ed209(self):
         self.assertEqual(ed25sim.check_tables(bytes(self.prog)), [])
