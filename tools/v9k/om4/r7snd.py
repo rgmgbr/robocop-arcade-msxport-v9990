@@ -253,6 +253,7 @@ def main():
             lg, port = heard(z.prefix, run, rom, int(o), z.gate, z.noise, z.phase, build)
             ks = sorted(lg.T)
             P[o] += port
+            bad += "is full" in lg.notes                        # (what comes after the end of the small machine's record is not looked at)
             if o == z.opl[0]:
                 m = arcade(run, cap, ks)
                 A += m

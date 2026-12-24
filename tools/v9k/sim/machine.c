@@ -15,6 +15,7 @@
 #define NSEG 32
 #define MAXF 40000
 #define MAXE 400000
+#define MAXSND (1 << 22)                                    /* samples of the effects: 534 s from the power-on (1 << 20 up to step ots: 134 s, and what came after was not looked at) */
 
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64; typedef int64_t i64;
 
@@ -50,7 +51,7 @@ typedef struct M {
     int cact, cop, clop, cwm, cfc, cdx, cdy, csx, csy, cnx, cny, cax, cay, carg, cddx, cddy; i64 ct; int cmdk; int cmask;
     u32 ver, lver[212], hver; u64 lh[212], la[212], lb[212]; int apre;
     /* the SCC's channel 2 */
-    u8 scc[256]; u8 dfm; i64 z2; int zc, vol2; i64 nsmp; u8 snd[1 << 20]; int nsnd; int plays[4096][6]; int nplays;
+    u8 scc[256]; u8 dfm; i64 z2; int zc, vol2; i64 nsmp; u8 *snd; int nsnd; int plays[4096][6]; int nplays;
     /* the OPL4 */
     int hasopl; u8 os[3], oreg[3][256], ost; i64 otm; u32 oad, wmir; u8 *omem; u64 ofh, owh; i64 ofn, own;
     /* the record */
@@ -121,7 +122,7 @@ static void logsat(M *m) {                                      /* the sprites a
 static void scc2(M *m, i64 t) {                              /* channel 2's samples played till t */
     if (m->z2 < 0) return;
     while (m->z2 + m->nsmp * 2 * LN <= t) {
-        if (m->nsnd < (int)sizeof m->snd) m->snd[m->nsnd++] = m->scc[0x40 + (m->nsmp & 31)];
+        if (m->nsnd < MAXSND) { m->snd[m->nsnd++] = m->scc[0x40 + (m->nsmp & 31)]; if (m->nsnd == MAXSND) note(m, "the record of the effects is full", 0, 0); }
         m->nsmp++;
     }
 }
@@ -602,7 +603,7 @@ static void step(M *m) {
 /* --- the outside */
 M *m_new(const u8 *rom, int opl, int ph) {
     inittab(); M *m = calloc(1, sizeof(M)); m->rom = rom; m->hasopl = opl; m->omem = calloc(1, 0x100000);
-    m->fr = calloc(MAXF, sizeof(Frec)); m->ev = calloc(MAXE, sizeof(Ev));
+    m->fr = calloc(MAXF, sizeof(Frec)); m->ev = calloc(MAXE, sizeof(Ev)); m->snd = calloc(MAXSND, 1);
     memset(m->ff, 255, sizeof m->ff); memset(m->bios, 0xC9, sizeof m->bios); m->bios[0x2D] = 3; m->bios[0x180] = 0xC3;
     memset(m->keys, 255, 16); m->joy = 0x3F; m->seg[0] = 3; m->seg[1] = 2; m->seg[2] = 1; m->seg[3] = 0;
     m->a8 = 0xD4; m->ss3 = 0; m->bank[0] = 0; m->bank[1] = 1; m->bank[2] = 2; m->bank[3] = 3; remap(m);
@@ -613,10 +614,10 @@ M *m_new(const u8 *rom, int opl, int ph) {
     m->ln90 = (ph + 261) % 262; m->nln = 1; m->fr90 = 0; m->capa = m->capb = 0; m->tvdp = -10000;
     return m;
 }
-void m_free(M *m) { free(m->omem); free(m->fr); free(m->ev); free(m); }
+void m_free(M *m) { free(m->omem); free(m->fr); free(m->ev); free(m->snd); free(m); }
 M *m_clone(M *s) {
     M *m = malloc(sizeof(M)); memcpy(m, s, sizeof(M)); m->omem = malloc(0x100000); memcpy(m->omem, s->omem, 0x100000);
-    m->fr = malloc(MAXF * sizeof(Frec)); memcpy(m->fr, s->fr, s->nfr * sizeof(Frec)); m->ev = malloc(MAXE * sizeof(Ev)); memcpy(m->ev, s->ev, s->nev * sizeof(Ev)); m->cap = 0; m->ln = 0; m->lg = m->lgr = 0; remap(m); return m;
+    m->fr = malloc(MAXF * sizeof(Frec)); memcpy(m->fr, s->fr, s->nfr * sizeof(Frec)); m->ev = malloc(MAXE * sizeof(Ev)); memcpy(m->ev, s->ev, s->nev * sizeof(Ev)); m->snd = malloc(MAXSND); memcpy(m->snd, s->snd, s->nsnd); m->cap = 0; m->ln = 0; m->lg = m->lgr = 0; remap(m); return m;
 }
 void m_shift(M *m, int lines, int sub) { m->nln += lines * LN + sub; if (m->cact) m->ct = m->t; }             /* the V9990's frame later by so much: one longer line */
 int m_run(M *m, i64 until, i64 maxs) {

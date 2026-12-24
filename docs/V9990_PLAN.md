@@ -13356,3 +13356,42 @@ off the captures), lines.txt (the sprites a line with the gate off), previews/ (
 
 **Known differences, for the notes of the test ROM:** the warm haze over the city's horizon is plain sky, some low facades lose the pattern of their windows, the far buildings stand a shade darker; the lamps have three tones for five; the cages are neutral grey; at the lock the
 camera makes one step of 4 or 5 dots; the talk's lines stand 16 lines lower.
+
+## OTS (2026-12-24): round 9's sound; $21 and $4B made, ED-209's guns out from under its stomp, the passages from round 8 to the ending; no test ROM
+
+Clone ~/msxports-work/v9k/ots, branch ots, on main bb34c9c9. The brief, the report and the log: build/archive/ots (iCloud). What the round asks for and where it differs from the arcade: docs/HW_OPL4.md section 7; the ways: its section 2; the banks: docs/ROM_BUDGET.md.
+
+**Made:**
+- **$21,** ED-209's missile going up, and **$4B,** the voice that says his name in the talk (tools/v9k/ots/mkr9sfx.py, from the same capture and at the same scale as every other effect; r9s.bin, 7,911 bytes over the end of round 9's list and grid and one bank more, mkrom's `--behind`).
+- **The voice on every size of the OPL4's memory** (msx/opl4/okiload.asm okl_sw): 128 KB have no room for the eighteenth phrase. Round 9's start-up puts $4B in the place of $4F, which the round never asks for, and the next start-up of any other passage puts $4F back; a byte beside the
+  signature says which one lies there, and it is 0 while they are changed.
+- **ED-209's shells and lobs** get the slot once the loud part of its stomp is over (msx/v9k/v9ed9.asm e5_quiet, 24 bytes; it reads and writes the sound's own bytes alone).
+- **The checks know round 9 and the ending:** hswire.py (nine rounds), ears.py (their places, tunes and ways), pause.tcl and pause.py, startup.py (a memory of any size, what lies in it, a reset after so many bytes). New: r9snd.py (every command beside the arcade's), r9keys.py with r9keys.tcl
+  (a MAME run by its keys in openMSX, the fight, the rescue and the talk included), tests/test_ots.py (eleven tests, each given a wrong input too).
+
+**Verified (V):**
+- **V [OTS] $4B's row had named the stub bank** since the MSX2 edition's sound bank of its voices went out: with 256 KB and more the OPL4 would have held 4,325 bytes of program code as that voice, without an OPL4 the SCC would have played the same.
+- **V [OTS] every command of 23 of OT1's 25 runs** (n9e has no colours recorded and cannot be played; n9i and n9o are short), with an OPL4 and without: 7,154 of the arcade's, 0 faults: on its tick or the one beside it, none in an empty row, begun 20.3 ms after the request at the latest (round 1: 20), 0 wrong
+  samples.
+- **V [OTS] the wave memory** after chains of start-ups (the front, round 1, round 9, again, the front, round 2, round 9) on 128, 256, 512, 640, 1,024 and 2,048 KB, with a read latch and without: every phrase there but on 128 KB the one that the passage never asks for. A reset after any of 47 to
+  4,435 bytes of the change is mended by the next start-up. The game itself on 128 KB: the voice is heard whole, its bytes the ROM's at that moment; the change takes 55 ms of black.
+- **V [OTS] the levels** (openMSX; round 1's way over the arcade = 0; with an OPL4 | without): $21 -3.6 | -5.3; $20 -4.4 | -3.8; $25 +1.4 | -0.3; $27 -1.4 | -3.0; $28 +1.1 | -1.2; $29 +1.7 | 0.0; $11 -5.9 | -0.8; $14 -1.0 | -0.2; $10, $0F, $08, $0B within 1.8. The voices -4.0 to +4.3 with, $4B -2.7;
+  within 0.2 without but the known $41, $46 and $4A. Tunes over the arcade's with: $37 +8.6, $38 +8.9, $39 +8.4, the ending's $33 +8.6 dB (round 1's $33 +8.6); without: -0.5 to -1.4, -4.1, -2.9, -0.3 ($38 -4.0 in round 1).
+- **V [OTS] twenty-one recordings** in openMSX (FS-A1GT with a MoonSound, FS-A1ST without an OPL4): the round by the keys of five runs, round 8 to its real end and on into round 9, three lives lost there, the kidnapper's shot, the talk, the ending, the name entry and the front, F5 in the fade, the fight,
+  the rescue and the talk. ears.py: 0 of 7.3 million samples of the effects wrong in round 9, no tick of the music lost, every tune write by write its own, nothing from a chip that should be silent; hsvol.py: every volume map 1's. Told by the sound alone (the judges of step ck8b): every tune is
+  itself, 23 effects and the voices are taken for themselves at their pitch, nothing rings on after a stop, a GAME OVER, a cut or the round's end, no click at a stop, and no cut of one effect by another with a step over 1.4 times the sounds' own.
+- **V [OTS] every start-up is map 1's write by write** (hswire.py --check on a game through nine rounds, the ending and the front), round 9's tune 3.9 s after its own; the PAUSE key held from 9 s on through the nine rounds and the ending: no standstill.
+- **V [OTS] ED-209's guns** (runs n9q and n9f; with an OPL4 | without): shells 20 | 56 of 348 before, 171 | 112 now; lobs 0 | 8 of 65 before, 56 | 29 now; the launch $21 as before, 66 | 39 of 66, and none cut by them; stomps end by them after 0.33 s at the least. The rules do not feel it: the fight's eleven
+  recordings compare with the arcade field by field exactly as before.
+- **V [OTS] rounds 1 to 8:** against the same tree without this step the ROM differs in round 9's banks, the phrases' loader, two rows and one comparison of the sound bank and in the numbers of moved banks (one or two bytes in nine places). r8guard.py, 24 games of up to 2,600 ticks: the rules' memory the same in every
+  tick but for two bytes that the loader leaves in the FM player's room (never read: a channel's return place that is written before it is used). The other 80 rows and their samples are test ROM 67's.
+- **V [OTS] a blind spot of the small machine, mended:** its record of the effects ended after 134 s, and what came later was neither compared nor counted. It holds 534 s now and says so when it is full (a fault for r7snd.py, r8snd.py, r9snd.py). Rounds 7's and 8's runs again with it: 8,278 and 11,213
+  commands, 0 faults, 0 wrong samples.
+- **V [OTS] kinds.py --check** (the front, rounds 1, 8, 9, the ending; round 9 also on 128 KB): no kind of access that a real machine has not shown.
+
+**Found on the way (V), left as it is:** in the attract the fire's $24 misses 42 to 56 samples (5 to 7 ms) from its 246th on, each time round, on both machines and in test ROM 67 alike.
+
+**Inferred (I):** that 128 KB cartridges exist among the players' is not known; that the change of the last phrase is right on a real one rests on the loader's own way, which 640 KB and more have shown.
+
+**Known differences, for the notes of the test ROM:** half of ED-209's shells and, without an OPL4, half of his lobs and a third of his launches are not heard beside the stomp and the voices (one slot for the effects); the launch ends 0.09 s sooner than the arcade's and is duller; round 1's ED-209 keeps its guns
+under its stomp (13 of 179 shells heard in one fight).
