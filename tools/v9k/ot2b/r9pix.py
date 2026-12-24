@@ -113,10 +113,17 @@ class Check(r8pix.Check):
         assert m.run(90.0) is not None, "round 9 does not come"
         m.go_on(at[0])
 
+    def watch(self, p):
+        """(every picture that is built, also one that is not looked at) the tick of the fight's first picture"""
+        super().watch(p)
+        ask = p.b(self.R["m9_ask"])
+        self.lock = None if ask < 2 else p.tick if self.lock is None else self.lock
+        p.lock = self.lock
+
     # --- the list
     def cages(self):
         """the lifts whose cages are sprites: in the shaft none (layer A's), on the top row the seventh"""
-        return [] if self.was[1] == 0 else [6]
+        return [] if self.pt == 0 else [6]
 
     def bombs(self):
         return reversed(super().bombs())
@@ -128,6 +135,7 @@ class Check(r8pix.Check):
 
     def objects(self, p):
         """round 8's list; the grenades stand behind layer A with the enemies"""
+        self.pt = p.e(self.S["m9_pt"])[0]                                    # (the part of the round that the picture shows)
         out = super().objects(p)
         a, b = self.groups[1]
         self.beh[a:b] = [True] * (b - a)
@@ -207,7 +215,6 @@ class Check(r8pix.Check):
             if place == "end" and before("m9_fe") != 15:
                 self.bad("the run's names", p, f"{before('m9_fe')} of 15 when the fight's picture goes")
                 place = "fight"
-        self.lock = p.tick if place == "fight" and self.lock is None else None if ask < 2 else self.lock
         if (got := PARTS[p.e(S["m9_pt"])[0]]) != place:
             self.bad("the picture's part", p, f"{got} for {place}, camera {cam}")
         if self.was and self.was[0] == p.n - 1 and p.b(R["m9_shown"]) != self.was[1]:   # (what the rules are told: the part of the picture that is on the screen; the picture before this one, if it was looked at)
@@ -220,7 +227,7 @@ class Check(r8pix.Check):
             st["city"] = False
         if place == "row" and not st["city"]:
             st["hands"] = 2 * fr
-        since = p.tick - self.lock if self.lock is not None else 0
+        since = p.tick - p.lock if ask >= 2 else 0
         st["men"] = place == "end" or place == "row" and cam[0] >= o["N9_SCNCX"] or place == "fight" and since < self.N9["M9_MEN"]
         if place == "shaft":
             st["grid"] = self.grid(p)
