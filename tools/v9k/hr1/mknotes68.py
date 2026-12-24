@@ -61,7 +61,7 @@ KNOWN = [
     "28 to 30 pictures a second as a rule, on the top floor and in the last fight always; fewer where the screen is full: from 3F to 5F 21 at the least, on the long lift and on 9F 15, with an "
     "OPL4 15 and 13. The game itself keeps its speed, 30 moves a second, also there;",
     "the colours: the warm haze over the city's horizon is plain sky, some low houses have lost the pattern of their windows and the far ones are a shade darker; the lamps on the wall have "
-    "fewer yellows; the bin on the top floor is browner; the lifts' cages have six neutral greys; the box with the president's words is not quite black;",
+    "fewer yellows; on the top floor the model of the city on its table is darker, with fewer shades, and the bin is browner; the lifts' cages have six neutral greys; the box with the president's words is not quite black;",
     "the last fight and the rescue: the president looks free a thirtieth of a second early, the cursor behind his words blinks by its own clock, and the screen may rest a dot or two further "
     "along than the arcade's;",
     "the sound: the effects share one channel, as in every round, so a new one ends the one before it where the arcade plays several together. In the last fight half of ED-209's shells are "
@@ -72,6 +72,7 @@ KNOWN = [
     "full;",
     "when RoboCop, already dying, is hit once more in the last quarter of a second before the screen closes on him, he stays green while it closes and opens again, about two seconds, as in "
     "every round;",
+    "HI starts at 50000 again in every new game, as in every round and test ROM so far; the arcade keeps the best score until it is switched off;",
     "the ending is 2.2 seconds longer than the arcade's: this port's own lines follow the arcade's credits."]
 WATCH = ("**Round 9, OMNI's tower:** whether the scenery is whole and steady while the screen climbs with a lift, goes down and falls, with no row that comes late or stays at the top or the "
          "bottom edge, above all on the long lift; whether the lifts, the lasers, the spikes, the turrets and the round robots are whole and in the right colours, and whether a lift's cage "
