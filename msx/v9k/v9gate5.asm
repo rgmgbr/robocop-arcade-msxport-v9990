@@ -138,6 +138,8 @@ r5_on:  ld a,(cpu_r8)           ; map 3's places in, the code they call first
         ld de,J6_AT+j8p2b-j6_img        ; how far to the right they go
         ld c,4
         ldir
+        ld hl,r9_pj-RS5_43      ; the crowd's loop ends with the poses of those who die (msx/v9k/v9gate9.inc)
+        ld (J5_AT+j5x9+1-j5_img),hl
 r5on1:
         endif
         ld hl,j5_hook+5
@@ -384,6 +386,9 @@ s5_mk:  push hl                 ; HL -> his block, C = his record: made there
         ld a,c
         ld hl,en_spawn
         call fx_keep
+        if J8B
+        call g9_dl              ; (ot4)
+        endif
         ld hl,(G5_PX)           ; (who has waited may come in at the view's edge: g5_place)
         ld a,h
         inc a
@@ -688,6 +693,10 @@ g5_gatf:                        ; (FAR24's g2_oth, by g2_gate: the fixed code's 
 
         if J8B
         include "v9gate8.inc"   ; (oc4) round 8's own: seven floors, lifts, up to eight robots on one of them
+r9_pj:  ld a,FAR51_BANK         ; (ot4) round 9's end of the crowd's loop (r5_on)
+        ld hl,r9_ps
+        call fx_far
+        jp rp_tick
         else
 ; --- the crowd's gate (the user's rule: "when the crowd would pass 16 sprites on a line, the next enemy waits out of the window until
 ; there is room"). Every record that has come is asked in the arcade's order before it is made, in the tick it comes and, once refused,
@@ -1774,6 +1783,7 @@ s8r2:   ld bc,SO_LEN
         djnz s8r1
         ret
         include "v9g5so.inc"
+        include "v9gate9.inc"   ; (ot4) round 9's gate
         endif
         if J7B
 ; --- (om4d, 2026-12-23) the crowd's gate, what it asks for once a tick or less: outside the rules' page, which is full to 3902h (msx/v9k/v9rul7.inc). The
@@ -2171,7 +2181,7 @@ j5x8:   push af
         pop af
         sub 8
         jr nz,j5x8
-        jp rp_tick
+j5x9:   jp rp_tick
 j5i_hs: rrca                    ; A = 8, 16 or 24: sh_hit's bytes change places with that group's
         rrca
         rrca

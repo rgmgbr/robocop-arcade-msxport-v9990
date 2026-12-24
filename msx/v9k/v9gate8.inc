@@ -1,4 +1,4 @@
-; msx/v9k/v9gate8.inc (oc4, 2026-12-23): the crowd's gate of round 8 (map 6, OMNI's own building), in the place of round 7's in
+; msx/v9k/v9gate8.inc (oc4, 2026-12-23): the crowd's gate of round 8 (map 6, OMNI's own building; round 9's: v9gate9.inc), in round 7's place in
 ; msx/v9k/v9gate5.asm: g5_gate is asked for everybody who has come, in the arcade's order (s5put).
 ;
 ; The rule is the same (when the crowd would pass 16 sprites on a line, the next one waits out of the window until there is room), but the
@@ -45,6 +45,9 @@ g8_ask: ld hl,0FFFFh
         ld a,(ix+0)
         cp 00Fh
         jp z,g5yes
+        ld a,(st_map)           ; (ot4) round 9's own: msx/v9k/v9gate9.inc
+        cp 7
+        jp z,g9_ask
         ld e,(ix+8)             ; his floor
         ld d,(ix+9)
         ld a,e
