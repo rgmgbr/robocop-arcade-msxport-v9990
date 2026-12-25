@@ -13578,3 +13578,7 @@ What it is now. `av_arm` puts the four values into page 0's RAM (`M4_SW`, 40 byt
 ### Test ROM 70: two words of the thanks corrected (2026-12-25)
 
 On the user's yes ("Sim corrija") "testings:" is "testing:" and the heading over the names "TESTERS:" (the Makefile's `ENDING_THANKS`, otecom.py `HEAD`). Nothing else is changed: 32 lines, the same length, FAR56 5,263 bytes.
+
+**Test ROM 70 sent on 2026-12-25 12:10**, built from e8abf315 in a new clone of the public repository: 1,170 tests, 9 skipped, 0 failed, four lints. Plain 0a6d7f27, F5 a0374ac9 (both byte for byte what a second clone builds), INVUL_F5 78e81e30. Against test ROM 69 ten bytes of the ending's tables and the test number's are changed. In openMSX as test ROM 69 (the same two courses): 134 of 134 pictures the model's.
+
+**What is not proven:** no real machine has run test ROMs 57 to 70.
