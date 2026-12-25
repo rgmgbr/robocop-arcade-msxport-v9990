@@ -13561,6 +13561,8 @@ What it is now. `av_arm` puts the four values into page 0's RAM (`M4_SW`, 40 byt
 
 ### Test ROM 69: the ending's thanks in the user's final words (OT7, 2026-12-24)
 
+**Test ROM 69 sent on 2026-12-24 22:23** (ROBOCOP_ARCADE_V9990_test69.ROM with its two cheat twins, the notes and the testers' page), built from e0885143 in a new clone of the public repository, `make test` right there: 1,170 tests, 9 skipped, 0 failed, four lints. Plain c2dc9995, F5 bcc641c2 (both byte for byte what a second clone builds), INVUL_F5 00799962.
+
 **What it is:** test ROM 68 with this port's own thanks as the user wants them to stay: "Special Thanks to Facebook Community MSX BRASIL OFICIAL for ROM hardware testings:", then "TESTER:" and the testers' names. The names stand in the Makefile's `ENDING_TESTERS` and on the screen, nowhere else.
 - The credits' column has room for 12 signs, as in the arcade: the thanks take nine lines, and a name that is longer goes on in the next line, broken at a space. Once one does, an empty line stands before each name (tools/v9k/ote/otecom.py `own_lines`; the heading is its `HEAD`).
 - The limit is on the lines now, 52 with the fan-port line's six, as many as step OTE has run; until then it was 40 names of one line each. No code of the ending is changed, only its tables.
@@ -13569,3 +13571,6 @@ What it is now. `av_arm` puts the four values into page 0's RAM (`M4_SW`, 40 byt
 **Verified (V):**
 - **V [OT7]** the ROM differs from test ROM 68's in FAR56, the ending, and in the test number's places (two digits, three texts): rounds 1 to 9 are the same byte for byte.
 - **V [OT7]** the whole ending in the small machine (oterun.py), noise in the memories, with and without an OPL4: 3,978 of 3,978 frames the model's, all of the arcade's 3,810 frames seen, none torn, 66.34 s for the arcade clock's 66.32; the way out, the name entry, BEST PLAYERS and a new game (tests/test_ote.py).
+- **V [OT7]** the release's own ROMs in openMSX (oteomsx.py): FS-A1GT with a MoonSound, by F5 from round 9 on to the ending, three letters in the name entry, BEST PLAYERS and a new game's round 1; FS-A1ST without an OPL4, by the 0 key with nobody at the keys: 134 of 134 pictures of the ending the model's at their moment, 14 of 14 of the fade.
+
+**What is not proven:** no real machine has run test ROMs 57 to 69.
