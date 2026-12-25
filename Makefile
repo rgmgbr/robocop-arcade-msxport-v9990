@@ -381,9 +381,9 @@ mapinfo: images
 # choice, 2026-11-24: "colocar meu nome no port")
 ENDING_PORTLINE ?= UNOFFICIAL|FAN PORT||MSX PORT BY|RODRIGO|G. M. GARCIA
 # (ote) and what the V9990 edition's ending says behind them (tools/v9k/ote/mkv9end.py), a | between two lines or two names: the thanks, each line 12 characters at the most, then the
-# testers' names, each whole, under a heading of their own (TESTER:); one longer than 12 characters goes on in the next line. 52 lines at the most with the fan-port line's six. The arcade's
+# testers' names, each whole, under a heading of their own (TESTERS:); one longer than 12 characters goes on in the next line. 52 lines at the most with the fan-port line's six. The arcade's
 # letters have A to Z, a to z, 0 to 9, the space and . - & ' / + ( ) : and no accents: the build stops then. The words are the user's (2026-12-24)
-ENDING_THANKS ?= Special|Thanks to|Facebook|Community|MSX BRASIL|OFICIAL|for ROM|hardware|testings:
+ENDING_THANKS ?= Special|Thanks to|Facebook|Community|MSX BRASIL|OFICIAL|for ROM|hardware|testing:
 ENDING_TESTERS ?= Carlos A. F. D'Agnone|Julio Kawamoto|Jorge Naruo|Daniel Ferreira|Daniel Ravazzi
 ending: images $(ENDING_CAP)/pal_1200.bin
 	$(VPYTHON) -I tools/msxending.py "$(SET)" $(IMG)/maincpu.bin "$(ENDING_CAP)/pal_1200.bin" "$(ENDING_CAP)/palx_1200.bin" \

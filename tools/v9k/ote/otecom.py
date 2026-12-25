@@ -33,7 +33,7 @@ PIC_W, PIC_H, STRIP = 144, 128, 512
 MAME_Y, WIN = 56, 42                    # the picture's first line on MAME's frame and on the V9990's (240 lines centred on 212)
 TEXT_X, CW = 152, 12
 FREE, LINES = 6, 52                     # the lines of the port's own that take no time, and all of them at the most (as many as have been run)
-HEAD = "TESTER:"                        # what stands over the testers' names
+HEAD = "TESTERS:"                       # what stands over the testers' names
 SIGNS = {**{c: ord(c) for c in " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-&'/+():"}, **{chr(97 + k): 0x90 + k for k in range(26)}}    # what of the text ROM a line may use
 S_FIRST = -192                          # the column's line at the window's top when state 4 begins
 

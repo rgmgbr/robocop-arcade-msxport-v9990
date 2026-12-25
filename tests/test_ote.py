@@ -49,15 +49,15 @@ LONG = "|".join(f"Somebody {chr(65 + k)} O. d'Example" for k in range(11))      
 class Text(unittest.TestCase):
     def test_the_parts(self):
         o = C.own_lines
-        self.assertEqual(o("A|B||C", "D|E", "N|M"), ["A", "B", "", "C", "", "D", "E", "", "TESTER:", "N", "M"])
+        self.assertEqual(o("A|B||C", "D|E", "N|M"), ["A", "B", "", "C", "", "D", "E", "", "TESTERS:", "N", "M"])
         for none in ("", " ", "|", " | "):
             self.assertEqual(o("A", "D", none), ["A", "", "D"])
-        self.assertEqual(o("", "D", "N"), ["D", "", "TESTER:", "N"])
-        self.assertEqual(o("", "", "Of Two Words Too|N"), ["TESTER:", "", "Of Two Words", "Too", "", "N"])      # (12 characters fit, the next word does not)
+        self.assertEqual(o("", "D", "N"), ["D", "", "TESTERS:", "N"])
+        self.assertEqual(o("", "", "Of Two Words Too|N"), ["TESTERS:", "", "Of Two Words", "Too", "", "N"])      # (12 characters fit, the next word does not)
         self.assertEqual(C.name_lines("Of Three Words And More Of Them"), ["Of Three", "Words And", "More Of Them"])
         self.assertEqual(o(), [])
         self.assertEqual(o(PORT, THANKS), ["UNOFFICIAL", "FAN PORT", "", "MSX PORT BY", "RODRIGO", "G. M. GARCIA", "", "Special", "Thanks to", "Facebook", "Community", "MSX BRASIL", "OFICIAL",
-                                           "for ROM", "hardware", "testings:"])
+                                           "for ROM", "hardware", "testing:"])
         self.assertEqual((len(o(PORT, THANKS, NAMES)), len(o(PORT, THANKS, LONG))), (52, 51))
         with self.assertRaisesRegex(ValueError, "53 lines of the port's own, 52 at the most"):
             o(PORT, THANKS, NAMES + "|ONE MORE")

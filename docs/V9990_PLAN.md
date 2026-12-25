@@ -13574,3 +13574,7 @@ What it is now. `av_arm` puts the four values into page 0's RAM (`M4_SW`, 40 byt
 - **V [OT7]** the release's own ROMs in openMSX (oteomsx.py): FS-A1GT with a MoonSound, by F5 from round 9 on to the ending, three letters in the name entry, BEST PLAYERS and a new game's round 1; FS-A1ST without an OPL4, by the 0 key with nobody at the keys: 134 of 134 pictures of the ending the model's at their moment, 14 of 14 of the fade.
 
 **What is not proven:** no real machine has run test ROMs 57 to 69.
+
+### Test ROM 70: two words of the thanks corrected (2026-12-25)
+
+On the user's yes ("Sim corrija") "testings:" is "testing:" and the heading over the names "TESTERS:" (the Makefile's `ENDING_THANKS`, otecom.py `HEAD`). Nothing else is changed: 32 lines, the same length, FAR56 5,263 bytes.
