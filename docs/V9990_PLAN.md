@@ -13298,8 +13298,8 @@ model and its checks stand in tools/v9k/ote/. The MSX2 edition's (msx/far13.asm)
 - **Every colour is the arcade's own, to the nearest of the chip's 32 steps.** The city has 19 colours and a bank 15: the four that only its lower part has take the entries of four that only its upper part has, from line 122 on, an entry in each line's blank, as the HUD's bands do it.
 - **The arcade's six states, to the frame:** the last round's picture fades out (78 of its frames), this one fades in (82), stands (6), the column rises a line and the city goes a dot every second frame (2,705), THE END stands (127), all fades out (58). The V9990's frame (59.92 a second) counts the arcade's (57.44) by a 16-bit sum; the levels are the arcade's own, group by group.
 - **State 1 works on whatever picture a round leaves:** the 64 colours are read where every round keeps them (the head's, the blank's list, the HUD's bands' two lists), and the interrupt goes over to the next step's three lists by itself, at line 227. The round's page 0 is given back as it was.
-- **The text** (the user's words): the arcade's 169 rows as they are; behind them UNOFFICIAL / FAN PORT / MSX PORT BY / RODRIGO / G. M. GARCIA, as in the MSX2 edition and at its place, then THANKS TO / MSX BRASIL / OFICIAL; then, once there are any, TESTERS and their names. The Makefile's `ENDING_PORTLINE`, `ENDING_THANKS`, `ENDING_TESTERS` have it: lines with | between them, 12 signs each,
-  40 names at the most; a sign that the arcade's letters do not have stops the build and is named. Six lines stand in the arcade's own gap and take no time. Each one more makes the column two rows longer and state 4 32 frames (0.56 s); all behind it follows as in the arcade. With the thanks the ending is 2.2 s longer than the arcade's, with 40 names 25.6 s; the play time does not count them.
+- **The text** (the user's words): the arcade's 169 rows as they are; behind them UNOFFICIAL / FAN PORT / MSX PORT BY / RODRIGO / G. M. GARCIA, as in the MSX2 edition and at its place, then the thanks and the testers' names in the user's final words of 2026-12-24 (OT7 below; until test ROM 68 THANKS TO / MSX BRASIL / OFICIAL and no names). The Makefile's `ENDING_PORTLINE`, `ENDING_THANKS`, `ENDING_TESTERS` have it: lines or names with | between them, 12 signs a line, a longer name goes on in the next one,
+  52 lines at the most; a sign that the arcade's letters do not have stops the build and is named. Six lines stand in the arcade's own gap and take no time. Each one more makes the column two rows longer and state 4 32 frames (0.56 s); all behind it follows as in the arcade. With the thanks and the names, 32 lines, the ending is 14.5 s longer than the arcade's (2.2 s in test ROM 68), with 52 lines 25.6 s; the play time does not count them.
 - **The port's lines share the patterns of ten:** a line's six (it fills one half of each) are written while it is still under the window, one a picture, 64 bytes in the frame's blank behind the sprite table. So there is room for any list.
 - **The sound:** the round's tune fades (the arcade's $C0), stop, the sound's whole start-up in the black, tune $33 with the first picture; $01 as all fades out. $33 has an intro of 24.5 s and then a loop of 44 s without an end: no list is too long for it.
 - **The ways in:** round 9's end (`r4_end`, V9R9) and, in a test build, the 0 key at START, the ending alone. **Out:** 270,000 points, RD "AL" (msx/far15.asm x_bt_end, never run before in this edition), the name entry or, with a score under the table's, straight the attract; a new game. No key ends it, as in the arcade.
@@ -13322,7 +13322,7 @@ model and its checks stand in tools/v9k/ote/. The MSX2 edition's (msx/far13.asm)
 - a layer's dots with a colour bank other than 0 fade with the sprites, one of the arcade's frames early: nobody sees it;
 - what a real machine shows is what openMSX shows here: every access is of a kind that a real machine has done right for this game.
 
-**Not done here:** the testers' names (the user's list: one line of the Makefile); state 1 on round 9's own last picture, whose drawing is a step beside this one: `oterun.py PREFIX --from9 --out` proves it on that build.
+**Not done here:** state 1 on round 9's own last picture, whose drawing is a step beside this one: `oterun.py PREFIX --from9 --out` proves it on that build.
 
 ## OT3 (2026-12-23): round 9's pictures as data for the V9990, the model and the proof
 
@@ -13558,3 +13558,14 @@ What it is now. `av_arm` puts the four values into page 0's RAM (`M4_SW`, 40 byt
 **What is not proven:** no real machine has run test ROMs 57 to 68.
 
 **HI stays as it is (the user, 2026-12-24):** the arcade keeps the best score until it is switched off, this edition starts every new game with 50,000. Asked whether to change it in every round, the user said no: a known difference, not to be mended.
+
+### Test ROM 69: the ending's thanks in the user's final words (OT7, 2026-12-24)
+
+**What it is:** test ROM 68 with this port's own thanks as the user wants them to stay: "Special Thanks to Facebook Community MSX BRASIL OFICIAL for ROM hardware testings:", then "TESTER:" and the testers' names. The names stand in the Makefile's `ENDING_TESTERS` and on the screen, nowhere else.
+- The credits' column has room for 12 signs, as in the arcade: the thanks take nine lines, and a name that is longer goes on in the next line, broken at a space. Once one does, an empty line stands before each name (tools/v9k/ote/otecom.py `own_lines`; the heading is its `HEAD`).
+- The limit is on the lines now, 52 with the fan-port line's six, as many as step OTE has run; until then it was 40 names of one line each. No code of the ending is changed, only its tables.
+- 32 lines: the ending is 14.5 s longer than the arcade's, 12.3 s more than in test ROM 68. The play time does not count them.
+
+**Verified (V):**
+- **V [OT7]** the ROM differs from test ROM 68's in FAR56, the ending, and in the test number's places (two digits, three texts): rounds 1 to 9 are the same byte for byte.
+- **V [OT7]** the whole ending in the small machine (oterun.py), noise in the memories, with and without an OPL4: 3,978 of 3,978 frames the model's, all of the arcade's 3,810 frames seen, none torn, 66.34 s for the arcade clock's 66.32; the way out, the name entry, BEST PLAYERS and a new game (tests/test_ote.py).

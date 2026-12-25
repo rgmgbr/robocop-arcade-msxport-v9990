@@ -1,8 +1,8 @@
 """Step ote (2026-12-23): the arcade's ending on the V9990: RoboCop in his car, the city behind its windows, the credits with the port's own lines, THE END. Every check here is also given a wrong
 input, and must refuse it.
 
-- the text (tools/v9k/ote/otecom.py): the thanks behind the port's lines, the testers under their heading, neither heading nor blank without a name; 40 names at the most, 12 characters each; a
-  character that the arcade's letters do not have stops the build with its name;
+- the text (tools/v9k/ote/otecom.py): the thanks behind the port's lines, the testers under their heading, neither heading nor blank without a name; a name longer than 12 characters
+  goes on in the next line, 52 lines at the most in all; a character that the arcade's letters do not have stops the build with its name;
 - the credits: the arcade's 169 rows as its program has them whatever stands between them and THE END; the port's own at the MSX2 edition's place, a line every two rows;
 - the clock: the column a line up and the city a dot on every second frame, no jump but the arcade's own; the arcade's length to the frame with six lines, 32 frames more a line;
 - the letters' patterns: a line's six are written before a sprite shows them and stand until none does, for any number of lines;
@@ -41,22 +41,26 @@ def makefile(name):
 
 
 PORT, THANKS = makefile("ENDING_PORTLINE"), makefile("ENDING_THANKS")
-NAMES = "|".join(f"NAME {k + 1}" for k in range(40))                        # (made-up: the testers' own stand in the Makefile's line alone)
+NAMES = "|".join(f"NAME {k + 1}" for k in range(34))                        # (made-up, as many as have room: the testers' own stand in the Makefile's line alone)
+LONG = "|".join(f"Somebody {chr(65 + k)} O. d'Example" for k in range(11))      # (names of two lines, as many as have room)
 
 
 @unittest.skipUnless(DATA, "no numpy, or no arcade set, program and palette")
 class Text(unittest.TestCase):
     def test_the_parts(self):
         o = C.own_lines
-        self.assertEqual(o("A|B||C", "D|E", "N|M"), ["A", "B", "", "C", "", "D", "E", "", "TESTERS", "N", "M"])
+        self.assertEqual(o("A|B||C", "D|E", "N|M"), ["A", "B", "", "C", "", "D", "E", "", "TESTER:", "N", "M"])
         for none in ("", " ", "|", " | "):
             self.assertEqual(o("A", "D", none), ["A", "", "D"])
-        self.assertEqual(o("", "D", "N"), ["D", "", "TESTERS", "N"])
+        self.assertEqual(o("", "D", "N"), ["D", "", "TESTER:", "N"])
+        self.assertEqual(o("", "", "Of Two Words Too|N"), ["TESTER:", "", "Of Two Words", "Too", "", "N"])      # (12 characters fit, the next word does not)
+        self.assertEqual(C.name_lines("Of Three Words And More Of Them"), ["Of Three", "Words And", "More Of Them"])
         self.assertEqual(o(), [])
-        self.assertEqual(o(PORT, THANKS), ["UNOFFICIAL", "FAN PORT", "", "MSX PORT BY", "RODRIGO", "G. M. GARCIA", "", "THANKS TO", "MSX BRASIL", "OFICIAL"])
-        self.assertEqual(len(o("", "", NAMES)), 41)
-        with self.assertRaisesRegex(ValueError, "41 testers, 40 at the most"):
-            o("", "", NAMES + "|ONE MORE")
+        self.assertEqual(o(PORT, THANKS), ["UNOFFICIAL", "FAN PORT", "", "MSX PORT BY", "RODRIGO", "G. M. GARCIA", "", "Special", "Thanks to", "Facebook", "Community", "MSX BRASIL", "OFICIAL",
+                                           "for ROM", "hardware", "testings:"])
+        self.assertEqual((len(o(PORT, THANKS, NAMES)), len(o(PORT, THANKS, LONG))), (52, 51))
+        with self.assertRaisesRegex(ValueError, "53 lines of the port's own, 52 at the most"):
+            o(PORT, THANKS, NAMES + "|ONE MORE")
 
     def test_the_signs(self):
         """every sign a line may use has a picture of its own in the arcade's letters, and stands for what the arcade's credits use it for"""
@@ -74,7 +78,7 @@ class Text(unittest.TestCase):
         self.assertEqual(C.coded("Joe-1"), "   " + "J" + chr(0x90 + 14) + chr(0x94) + "-1" + "    ")
 
     def test_what_stops_the_build(self):
-        for bad, says in (("JOSÉ", r"É \(U\+00C9\)"), ("jo\u00e3o", r"ã \(U\+00E3\)"), ("A_B!", r"_ \(U\+005F\) ! \(U\+0021\)"), ("THIRTEEN LONG", "13 characters, the column has room for 12")):
+        for bad, says in (("JOSÉ", r"É \(U\+00C9\)"), ("jo\u00e3o", r"ã \(U\+00E3\)"), ("A_B!", r"_ \(U\+005F\) ! \(U\+0021\)"), ("THIRTEENLONGS", "13 characters, the column has room for 12")):
             with self.assertRaisesRegex(ValueError, says):
                 C.coded(bad)
             with tempfile.TemporaryDirectory() as d:
@@ -90,7 +94,7 @@ class Text(unittest.TestCase):
 
 @unittest.skipUnless(DATA, "no numpy, or no arcade set, program and palette")
 class Rows(unittest.TestCase):
-    CASES = ((), (PORT,), (PORT, THANKS), (PORT, THANKS, "NAME 1"), (PORT, THANKS, NAMES))
+    CASES = ((), (PORT,), (PORT, THANKS), (PORT, THANKS, "NAME 1"), (PORT, THANKS, LONG), (PORT, THANKS, NAMES))
 
     def held(self, a, n):
         """the arcade's rows of A, whose N lines stand behind them: the program's own"""
@@ -140,10 +144,10 @@ class Clock(unittest.TestCase):
         return [C.S2 + k + 1 for k, (a, b) in enumerate(zip(p, p[1:])) if not (0 <= b[0] - a[0] <= 1 and 0 <= (b[1] - a[1]) % C.STRIP <= 1)]
 
     def test_its_places(self):
-        for n in (0, 6, 7, 10, 51):
-            ext = C.Arcade(*({0: (), 6: (PORT,), 7: (PORT, "", "")}.get(n, (PORT, THANKS) if n == 10 else (PORT, THANKS, NAMES)))).ext
-            if n != 7:
-                self.assertEqual(ext, 32 * max(0, {51: 52}.get(n, n) - 6))
+        for case in Rows.CASES:
+            a = C.Arcade(*case)
+            ext = a.ext
+            self.assertEqual(ext, 32 * max(0, len(a.lines) - 6))
             self.assertEqual(self.steps(ext), [C.S5 + 1 + ext])             # (the arcade's own: two dots as state 5 begins)
             s, x = zip(*(C.places(f, ext) for f in range(C.S2, C.S0 + ext)))
             self.assertEqual((s[0], x[0], s[C.S4 - C.S2 + 1], s[C.S4 - C.S2 + 2], x[C.S4 - C.S2 + 2]), (C.S_FIRST, 0, C.S_FIRST, C.S_FIRST + 1, 1))

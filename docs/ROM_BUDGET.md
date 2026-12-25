@@ -737,7 +737,7 @@ were never changed.
 
 ## Measured: V9990 edition, ote, the arcade's ending (2026-12-24)
 
-- **One bank:** FAR56 (msx/v9k/v9end.asm; 10 now, the numbers move with the list `V9R9BANKS`): 4,035 bytes, 4,157 left. With 40 names of testers 5,495.
+- **One bank:** FAR56 (msx/v9k/v9end.asm; 10 now, the numbers move with the list `V9R9BANKS`): 4,035 bytes, 4,157 left; with the thanks and the testers' names of test ROM 69 (32 lines, 44 signs) 5,263, 2,929 left; with 52 lines of a few signs 5,495.
 - **Seven streams** of the picture (`V9ENP`, each whole in one bank, in places that were empty): 48,628 bytes packed to 7,815.
 - **Left for later streams:** 70,402 bytes of places. FAR2 has 13 bytes more at its end (the 0 key of the test builds), FAR9 none.
 - The MSX2 edition's ending (FAR13, its picture END) stays out (`V9FAROUT`).

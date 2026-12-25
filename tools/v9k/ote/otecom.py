@@ -32,7 +32,8 @@ S1, S2, S3, S4, S5, S6, S0 = 953, 1031, 1113, 1119, 3824, 3951, 4009            
 PIC_W, PIC_H, STRIP = 144, 128, 512
 MAME_Y, WIN = 56, 42                    # the picture's first line on MAME's frame and on the V9990's (240 lines centred on 212)
 TEXT_X, CW = 152, 12
-FREE, TESTERS = 6, 40                   # the lines of the port's own that take no time, the testers at the most
+FREE, LINES = 6, 52                     # the lines of the port's own that take no time, and all of them at the most (as many as have been run)
+HEAD = "TESTER:"                        # what stands over the testers' names
 SIGNS = {**{c: ord(c) for c in " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-&'/+():"}, **{chr(97 + k): 0x90 + k for k in range(26)}}    # what of the text ROM a line may use
 S_FIRST = -192                          # the column's line at the window's top when state 4 begins
 
@@ -89,14 +90,28 @@ def coded(line):
     return "".join(chr(SIGNS[c]) for c in line.center(CW))
 
 
-def own_lines(portline="", thanks="", testers=""):
-    """the port's own lines, | between them in each part and an empty one between the parts; the testers under their heading"""
-    port, th, te = ([x.strip() for x in t.split("|")] if t.strip("| ") else [] for t in (portline, thanks, testers))
-    if len(te) > TESTERS:
-        raise ValueError(f"the ending: {len(te)} testers, {TESTERS} at the most")
+def name_lines(name):
+    """a tester's name -> its lines: one that is longer than the column goes on in the next line, broken at a space"""
     out = []
-    for part in (port, th, ["TESTERS"] + te if te else []):
+    for w in name.split():
+        if out and len(out[-1]) + 1 + len(w) <= CW:
+            out[-1] += " " + w
+        else:
+            out.append(w)
+    return out
+
+
+def own_lines(portline="", thanks="", testers=""):
+    """the port's own lines, | between them in each part and an empty one between the parts; the testers' names, each whole, under their heading: once one of them takes two lines an empty
+    one stands before each"""
+    port, th, te = ([x.strip() for x in t.split("|")] if t.strip("| ") else [] for t in (portline, thanks, testers))
+    names = [name_lines(t) for t in te if t]
+    gap = [""] if any(len(t) > 1 for t in names) else []
+    out = []
+    for part in (port, th, [HEAD] + [x for t in names for x in gap + t] if names else []):
         out += [""] * bool(out and part) + part
+    if len(out) > LINES:
+        raise ValueError(f"the ending: {len(out)} lines of the port's own, {LINES} at the most")
     return out
 
 
