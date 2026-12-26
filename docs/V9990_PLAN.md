@@ -13582,3 +13582,5 @@ On the user's yes ("Sim corrija") "testings:" is "testing:" and the heading over
 **Test ROM 70 sent on 2026-12-25 12:10**, built from e8abf315 in a new clone of the public repository: 1,170 tests, 9 skipped, 0 failed, four lints. Plain 0a6d7f27, F5 a0374ac9 (both byte for byte what a second clone builds), INVUL_F5 78e81e30. Against test ROM 69 ten bytes of the ending's tables and the test number's are changed. In openMSX as test ROM 69 (the same two courses): 134 of 134 pictures the model's.
 
 **What is not proven:** no real machine has run test ROMs 57 to 70.
+
+**Release candidate 1 of 1.0.0 (2026-12-26, the user's order: "publique as 3 roms como release candidate no meu github"):** test ROM 70's three ROMs with their notes, the testers' page and the openMSX scripts, as they were sent, in the pre-release v1.0.0-rc1, its tag on e8abf315, the commit they were built from. Its page: docs/RELEASE_V9990_v1.0.0-rc1.md. Release 1.0.0 waits for real machines and for the user's order.

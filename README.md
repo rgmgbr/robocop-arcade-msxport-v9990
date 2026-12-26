@@ -3,7 +3,8 @@
 An unofficial, non-commercial fan port of Data East's 1988 arcade game ROBOCOP to the MSX turbo R with a
 V9990 video board, by Rodrigo G. M. Garcia.
 
-**In development: no release yet.** This edition starts from the MSX2/MSX2+/turbo R port's release
+**Release candidate 1 of 1.0.0 is out** ([v1.0.0-rc1][rc1], 2026-12-26): the whole game, tested in
+emulation only so far. This edition starts from the MSX2/MSX2+/turbo R port's release
 1.0.0 ([robocop-arcade-msxport](https://github.com/rgmgbr/robocop-arcade-msxport)). It keeps that port's
 game logic, ported from the arcade's own program, and replaces its V9938/V9958 drawing with the V9990's
 P1 mode, for what the MSX2 could not show:
@@ -24,7 +25,7 @@ The MSX2 edition (release 1.0.0) remains the one for every MSX2, MSX2+ and turbo
 The arcade ROM set lives in `arcade/` and **must not be committed or distributed**, and neither must
 anything generated in `build/`.
 
-## Requirements (planned)
+## Requirements
 
 - An **MSX turbo R** (Panasonic FS-A1ST or FS-A1GT). The game runs on its R800 only.
 - A **V9990 video board** at I/O ports 60h-6Fh, such as Sunrise's GFX9000, in one cartridge slot, with a
@@ -48,7 +49,7 @@ anything generated in `build/`.
 
 ## Status
 
-Test ROMs, no release yet. The newest one holds the whole game, the arcade's nine rounds and its ending:
+Release candidate 1 of 1.0.0, which is test ROM 70, holds the whole game, the arcade's nine rounds and its ending:
 - round 1, the street; round 2, old town; round 3, the shooting bonus round; round 4, the junk yard; round 5, the
   narcotics factory; round 6, the second shooting range; round 7, the OMNI headquarters; round 8, the inside of OMNI's
   building; round 9, OMNI's tower. Every enemy that the arcade shows is in them, and their pictures and their timing are
@@ -58,8 +59,9 @@ Test ROMs, no release yet. The newest one holds the whole game, the arcade's nin
   rounds and the rounds' openings;
 - the arcade's music and voices on an OPL4 when one is found.
 
-The last rounds (5 to 9) and the ending have not been on a real machine yet. The test ROMs for testers are in
-this repository's pre-releases (Releases), each with its notes.
+No real machine has run it yet, nor rounds 5 to 9 and the ending in any version. The candidate and older test ROMs are
+in this repository's [pre-releases][rel], each with its notes. 1.0.0 follows when players with the hardware have tried
+the candidate.
 
 ## Building from your own arcade set
 
@@ -101,3 +103,6 @@ each run with a time cap) in about 7 minutes on an Apple silicon Mac.
   has no sales, paid tiers or donations.
 - Rights holders who want something removed can open an issue at
   <https://github.com/rgmgbr/robocop-arcade-msxport-v9990/issues>: it will be taken down.
+
+[rc1]: https://github.com/rgmgbr/robocop-arcade-msxport-v9990/releases/tag/v1.0.0-rc1
+[rel]: https://github.com/rgmgbr/robocop-arcade-msxport-v9990/releases
