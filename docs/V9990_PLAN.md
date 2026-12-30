@@ -13628,3 +13628,18 @@ enemies (weapon 2), is deformed when he aims up to the left. The rest "seems per
 - In round 1 the boxes in which ED-209 is hit and touched are still the ones of the 80 % figure (`ed_box_hd`): up to a fifth smaller than its picture.
 
 **Rooms:** docs/ROM_BUDGET.md, "fx71".
+
+### Test ROM 71: ED-209's shells and flash in round 1, the double shot in round 2 (2026-12-30)
+
+**Test ROM 71 sent on 2026-12-30 19:10**, built from b0037667 in a new clone of the public repository: 1,181 tests, 9 skipped, 0 failed, four lints. Plain 39aedc2f, F5 afe11c65 and INVUL_F5 c1befffb, all three
+byte for byte what a second clone builds. The user's answer on test ROM 70 had been: the two faults above, and "de resto, o port parece perfeito. só ainda nao validado em hardware oficial".
+
+**In openMSX** (tools/v9k/fx71/fx71_omsx.tcl: the three ROMs, FS-A1GT with a MoonSound and FS-A1ST without an OPL4, under the real chip's rules of tools/v9k/hv1/chip.tcl, every rule kept in every course):
+- round 1 to ED-209 and its fight, once with each ROM: the gun's three frames to the left, two of them to the right, two shells of each and six pictures of each shell: the flash at the muzzle and the shell
+  out of it in all. The sixth, across to the right, did not come there and was looked at in tools/v9k/sim's machine: right too;
+- round 2 with weapon 2 in his hand, once with each ROM: up, up to both sides, right and left: the whole shot in every picture;
+- nobody at the keys for 100 s from the power-on: the front as it was.
+
+**Weapon 2 is in rounds 2, 5, 7, 8 and 9 alone** (the arcade's lists of solids, $1B01A), and every round starts with the pistol: rounds 1 and 4 never draw its shot.
+
+**What is not proven:** no real machine has run test ROMs 57 to 71. The user's own test of 71 is open. Release candidate 1 on GitHub is still test ROM 70, with both faults.
