@@ -175,13 +175,15 @@ class Fight(unittest.TestCase):
             k += 1
         m.joystick(0)
         n = len(m.samples())
-        slot = [(p[0], ((p[2] if p[2] > p[1] else n) - p[1]) / RATE, p[4]) for p in m.plays()[seen:]]
+        pl = m.plays()[seen:]
+        slot = [(p[0], ((p[2] if p[2] > p[1] else n) - p[1]) / RATE, p[4]) for p in pl]
+        cut = [(p[0], q[0], q[4] - p[5]) for p, q in zip(pl, pl[1:]) if (p[2] - p[1]) / RATE < self.rom.row(p[0])["n"] / RATE - 0.03]     # (what each one that is not whole gives way to, the lines between)
         asked = [t for t, a in m.asks[a0:] if a is not None and self.rom.cmd(a) == SHELL]
         full = (self.rom.row(SHELL)["n"] - 64) / RATE
         phr = [(t, c) for t, c in m.phr[p0:]]
         mine = [t for t, c in phr if c == SHELL]
         after = [min([u - t for u in mine if u > t] + [full]) for t in mine]
-        self.at[key] = dict(asked=asked, every=collections.Counter(self.rom.cmd(a) for t, a in m.asks[a0:] if a is not None), slot=slot, waves=mine, heard=sum(after) + sum(min(d, full) for c, d, _ in slot if c == SHELL), begun=len(mine) + sum(c == SHELL for c, *_ in slot))
+        self.at[key] = dict(asked=asked, cut=cut, every=collections.Counter(self.rom.cmd(a) for t, a in m.asks[a0:] if a is not None), slot=slot, waves=mine, heard=sum(after) + sum(min(d, full) for c, d, _ in slot if c == SHELL), begun=len(mine) + sum(c == SHELL for c, *_ in slot))
         return self.at[key]
 
     def test_with_an_opl4_every_shell_is_heard(self):
@@ -196,34 +198,28 @@ class Fight(unittest.TestCase):
             # a volley: three shells 4 ticks apart, each cut by the next as on the arcade's one voice, the last one whole
             self.assertGreater(f["heard"], len(f["asked"]) / 3 * (full + 2 * 4 / 30) * 0.95)
 
-    def without(self, *names, rows=()):
-        """the build with ok_its deaf to these request numbers, and these commands' rows empty"""
+    def without(self, *names):
+        """the build with ok_its deaf to these request numbers"""
         b = self.M.Build(PRE)
         lab = labels(PRE + ".snd.labels")
         bank = labels(PRE + ".labels")["SND_BANK"] * 8192 - 0x8000
         k = bytes(b.buf[bank + lab["ok_its"]:][:16])
         for q in names:
             b.buf[bank + lab["ok_its"] + k.index(bytes([0xFE, q])) + 1] = 0xFF
-        for c in rows:
-            b.buf[bank + lab["sfx_tab"] + 8 * c + 3] = b.buf[bank + lab["sfx_tab"] + 8 * c + 4] = 0
         return b
 
-    def test_with_an_opl4_the_slot_is_as_if_there_were_none(self):
-        """his gun's shots and the stomps: as many of a hundred begin, and as long, as in a game whose shells make no sound (another game: his shots end sooner or later)"""
-        def slot(f):
-            n, sec = collections.Counter(), collections.Counter()
-            for c, d, _ in f["slot"]:
-                n[c] += 1
-                sec[c] += d
-            return n, sec
-        f, g = self.fight(1, True), self.fight(1, True, self.without(ASKED, SHELL, rows=[SHELL]))
-        (n, sec), (n0, sec0) = slot(f), slot(g)
-        self.assertEqual((n[SHELL], n0[SHELL]), (0, 0))
+    def test_with_an_opl4_no_shell_touches_the_slot(self):
+        """his gun's shots and the stomps begin nearly all, and what ends one of them early is the next one of the slot's own sounds, right behind it: never a shell, never a silence"""
+        f = self.fight(1, True)
+        begun = collections.Counter(c for c, *_ in f["slot"])
         for c, least in ((GUN, 100), (STOMP, 20)):
-            self.assertGreater(min(f["every"][c], g["every"][c]), least)
-            self.assertAlmostEqual(n[c] / f["every"][c], n0[c] / g["every"][c], delta=0.03)
-            self.assertGreater(n[c], 0.95 * f["every"][c])
-            self.assertAlmostEqual(sec[c] / n[c], sec0[c] / n0[c], delta=0.03)
+            self.assertGreater(f["every"][c], least)
+            self.assertGreater(begun[c], 0.95 * f["every"][c])
+        self.assertEqual(begun[SHELL], 0)
+        self.assertGreater(len(f["cut"]), 50)
+        self.assertEqual([q for q in f["cut"] if q[1] == SHELL or not 0 <= q[2] < 10], [])
+        f = self.fight(1, True, self.without(ASKED, SHELL))                 # (with the shells in the slot it is told)
+        self.assertGreater(sum(q[1] == SHELL for q in f["cut"]), 10)
 
     def test_without_one_most_begin(self):
         quiet, loud = self.fight(0, False), self.fight(0, True)
