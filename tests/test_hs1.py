@@ -53,12 +53,12 @@ class Startup(unittest.TestCase):
         chip = startup.run(built(), phrases=False)[0]
         self.assertEqual(startup.runs(startup.registers(chip.w)), standard())
         self.assertEqual(bytes(chip.ram[0xF8:0xFD]), startup.SIGN + bytes([startup.LAST]))
-        for i in range(18):                             # each header: 8 bits, its data past the headers, its loop on the last byte, a quiet one
+        for i in range(19):                             # each header: 8 bits, its data past the headers, its loop on the last byte, a quiet one (18: ED-209's shell, fx72)
             h = chip.ram[12 * i:12 * i + 12]
             at, loop, end = h[0] << 16 | h[1] << 8 | h[2], h[3] << 8 | h[4], (h[5] << 8 | h[6]) ^ 0xFFFF
-            self.assertTrue(0x200100 <= at < 0x400000 and end == loop > 0, f"phrase {0x3E + i:02X}h")
-            self.assertLess((chip.ram[at - 0x200000 + loop] ^ 128) - 128, 16, f"phrase {0x3E + i:02X}h")         # (zeros)
-            self.assertEqual(h[7:], bytes.fromhex("00F000FF00"), f"phrase {0x3E + i:02X}h")
+            self.assertTrue(0x200100 <= at < 0x400000 and end == loop > 0, f"phrase {i}")
+            self.assertLess((chip.ram[at - 0x200000 + loop] ^ 128) - 128, 16, f"phrase {i}")         # (zeros)
+            self.assertEqual(h[7:], bytes.fromhex("00F000FF00"), f"phrase {i}")
 
     def test_wrong_answers(self):
         std, on = standard(), {}

@@ -1,11 +1,12 @@
 """Step ots (2026-12-24): round 9's sound (docs/V9990_PLAN.md "OTS"). The recordings that it was judged by stay out of the repository; what they found is held here.
 
 - Rows: $21, ED-209's missile going up, and $4B, the voice that says his name in the talk, are in the ROM and are the arcade's. $4B's row had the stub bank's program code before.
-- Memory: the phrases in the OPL4's wave memory, on every size of it, whatever start-up came before. Its 128 KB hold all but one: round 9's start-up puts $4B in the place of $4F, a cry that round 9
-  never asks for, and any other puts $4F back; a byte in the memory says which one lies there, and a reset in the middle of it makes the next start-up load again.
+- Memory: the phrases in the OPL4's wave memory, on every size of it, whatever start-up came before. Its 128 KB hold all but one of the OKI's: round 9's start-up puts $4B in the place of $4F, a cry
+  that round 9 never asks for, and any other puts $4F back; ED-209's shell $28 (step fx72) needs 256 KB; a byte in the memory says which one lies there, and a reset in the middle of it makes the next start-up load again.
 - Talk: the same in the game itself, played on 128 KB until the voice has spoken.
 - Asked: every command that the arcade sends in round 9 has a sound here, on the arcade's tick, begun in time, and no wrong sample.
-- Guns: ED-209's shells $28 and its lob $14 get the one slot of the effects once the loud part of its stomp $20 is over (msx/v9k/v9ed9.asm e5_quiet); before that nearly none was heard.
+- Guns: ED-209's lob $14 gets the one slot of the effects once the loud part of its stomp $20 is over (msx/v9k/v9ed9.asm e5_quiet); before that nearly none was heard. Its shells $28 came in that way too
+  up to test ROM 71; from step fx72 on an OPL4 with 256 KB plays every one on its wave part, and elsewhere they have the stomp's own priority.
 Each check is also given a wrong input, and must refuse it."""
 import contextlib
 import io
@@ -59,13 +60,13 @@ class Table:
 
 
 def missing(ram):
-    """the phrases whose header or bytes are not in this wave memory"""
+    """the phrases whose header or bytes are not in this wave memory (fx72: ED-209's shell $28 is the one behind $4F)"""
     t, out = Table(Path(PRE + ".rom").read_bytes()), []
-    for i in range(18):
-        want, h = t.pcm(0x3E + i)[:-63], ram[12 * i:12 * i + 12]
+    for i, c in enumerate([*range(0x3E, 0x50), SHELL]):
+        want, h = t.pcm(c)[:-63], ram[12 * i:12 * i + 12]
         at, loop, end = (h[0] << 16 | h[1] << 8 | h[2]) - 0x200000, h[3] << 8 | h[4], (h[5] << 8 | h[6]) ^ 0xFFFF
         if not (0x100 <= at <= len(ram) - len(want) and bytes(ram[at:at + len(want)]) == want and loop == end == len(want) - 1):
-            out.append(0x3E + i)
+            out.append(c)
     return out
 
 
@@ -122,7 +123,7 @@ class Memory(unittest.TestCase):
         return out
 
     def test_every_size(self):
-        one = [[NAME], [NAME], [CRY], [CRY], [NAME], [CRY]]
+        one = [[NAME, SHELL], [NAME, SHELL], [CRY, SHELL], [CRY, SHELL], [NAME, SHELL], [CRY, SHELL]]
         for kb in (128, 256, 640, 2048):
             self.assertEqual(self.chain(kb), one if kb == 128 else [[]] * 6, f"{kb} KB")
         self.assertEqual(self.chain(128, latch=True), one)
@@ -139,7 +140,7 @@ class Memory(unittest.TestCase):
         base = startup.run(PRE, phrases=False, kb=128, st_map=0)[0].ram
         for cut in (50, 60, 64, 1000, 4000):                                # (that many bytes written, then nothing more: the start-ups after it)
             ram = startup.run(PRE, kb=128, st_map=7, ram=bytearray(base), cut=cut)[0].ram
-            for st_map, told in ((255, [NAME]), (7, [CRY])):
+            for st_map, told in ((255, [NAME, SHELL]), (7, [CRY, SHELL])):
                 self.assertEqual(missing(startup.run(PRE, kb=128, st_map=st_map, ram=bytearray(ram))[0].ram), told, f"{cut} bytes, then map {st_map}")
 
     def test_a_loader_without_it_is_told(self):
@@ -154,7 +155,7 @@ class Memory(unittest.TestCase):
                 shutil.copy(f, Path(d) / f.name)
             pre = str(Path(d) / Path(PRE).name)
             Path(pre + ".rom").write_bytes(rom)
-            self.assertEqual(self.chain(128, pre), [[NAME]] * 6)
+            self.assertEqual(self.chain(128, pre), [[NAME, SHELL]] * 6)
 
 
 @unittest.skipUnless(PRE and SIM and (RUNS / "n9q/trace.txt").exists() and (CAP / "sound.wav").exists(), "no build, no C compiler, or no runs of step ot1's")
@@ -190,8 +191,8 @@ class Play(unittest.TestCase):
         finally:
             self.s.r8cmp.Machine = was
         self.assertEqual([(s.heard > 0.5, s.late < 25.0) for s in v if s.cmd == NAME], [(True, True)])
-        self.assertEqual(missing(said[0]), [CRY])
-        self.assertEqual(missing(bytes(lg.m.wave(0, 128 * 1024))), [NAME])
+        self.assertEqual(missing(said[0]), [CRY, SHELL])
+        self.assertEqual(missing(bytes(lg.m.wave(0, 128 * 1024))), [NAME, SHELL])
 
     # --- every command
     def judge(self, prefix, run):
@@ -240,22 +241,24 @@ class Play(unittest.TestCase):
             self.assertEqual(self.empty(self.s.Rom(self.emptied(d, UP, NAME))), {UP, NAME})
 
     # --- ED-209's guns
-    def fight(self, build=None):
+    def fight(self, build=None, opl=1):
         """({command: how long each of its sounds is heard in the fight, 0 for one that never begins}, what cuts the missile's launch, how long the stomps play that a gun ends);
-        MAME's keys, an OPL4"""
+        MAME's keys, an OPL4 or none"""
         t = self.s.r9cmp.boss(self.s.r9cmp.trace("n9q"))
-        v = [s for s in self.s.heard(PRE, "n9q", self.rom, 1, build=build)[1] if s.tick > t]
+        v = [s for s in self.s.heard(PRE, "n9q", self.rom, opl, build=build)[1] if s.tick > t]
         return ({c: [s.heard or 0 for s in v if s.cmd == c] for c in (STOMP, UP, SHELL, LOB)}, {s.end for s in v if s.cmd == UP and s.end != ""},
                 [s.heard for s in v if s.cmd == STOMP and s.end in (SHELL, LOB)])
 
     def test_the_guns_after_the_stomp(self):
         q, cut, stomps = self.fight()
         self.assertEqual([len(q[c]) for c in (STOMP, UP, SHELL, LOB)], [34, 20, 82, 13])
-        self.assertGreaterEqual(sum(t > 0 for t in q[SHELL]), 37)
-        self.assertEqual(sum(t > 0 for t in q[LOB]), 13)
+        self.assertEqual([sum(t > 0 for t in q[c]) for c in (STOMP, SHELL, LOB)], [34, 82, 13])      # (every one of them)
         self.assertGreater(min(stomps), 0.26)                               # (never a stomp's loud part)
         self.assertEqual(sum(t > 0 for t in q[UP]), 20)
         self.assertFalse(cut & {STOMP, SHELL, LOB})                         # (the missile's launch: whole, or cut by his own shot)
+        q = self.fight(opl=0)[0]                                            # (without an OPL4 the voices of the two men hold the slot too)
+        self.assertGreaterEqual(sum(t > 0 for t in q[SHELL]), 45)
+        self.assertGreaterEqual(sum(t > 0 for t in q[STOMP]), 15)
 
     def test_a_stomp_that_keeps_them_out_is_told(self):
         b, lab = self.machine.Build(PRE), labels(LABELS)
@@ -265,8 +268,8 @@ class Play(unittest.TestCase):
         self.assertAlmostEqual((self.rom.row(STOMP)["n"] - 0x2C00) / 7849.9, 8 / 29.97, delta=0.01)      # (its first 8 ticks are its own)
         b.buf[at + k + 1] = 0
         q, _, stomps = self.fight(b)
-        self.assertLess(sum(t > 0 for t in q[SHELL]), 10)
         self.assertEqual((sum(t > 0 for t in q[LOB]), stomps), (0, []))
+        self.assertEqual(sum(t > 0 for t in q[SHELL]), 82)                  # (the shells are out of its way)
 
 
 if __name__ == "__main__":

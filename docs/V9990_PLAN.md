@@ -13643,3 +13643,39 @@ byte for byte what a second clone builds. The user's answer on test ROM 70 had b
 **Weapon 2 is in rounds 2, 5, 7, 8 and 9 alone** (the arcade's lists of solids, $1B01A), and every round starts with the pistol: rounds 1 and 4 never draw its shot.
 
 **What is not proven:** no real machine has run test ROMs 57 to 71. The user's own test of 71 is open. Release candidate 1 on GitHub is still test ROM 70, with both faults.
+
+## FX72 (2026-12-30): ED-209's shots are heard, in rounds 1, 8 and 9; for test ROM 72
+
+**What the user said of test ROM 71:** ED-209's fight is right now, "mas os tiros do ed209 nao tem som".
+
+**What was wrong.** The sound was asked for at every shell ($28, by msx/bullets.asm eb_fire as 55h) and seldom came:
+- **The slot.** The arcade's $28 is one of the YM2203's voices, and nothing else of the fight takes it. The port's effects have one slot. RoboCop's gun ($07, priority 1, 0.26 s a shot) and the stomp ($20, priority 1,
+  1.7 s) hold it, and without an OPL4 the voices too (priority 2); $28 had priority 0.
+- **The level.** The whole of the effects stands 17.7 dB lower against the music than in the arcade (tools/msxsfx.py BALANCE_DB), and $28 was one of the softest: the SCC's volume 1 of 15 (7 with an OPL4). Between 2 and
+  3 kHz, where the arcade's shell stands 4 to 7 dB over the boss's tune, the port's stood 11 to 16 dB under it. The shells that did begin were not heard either.
+- OTS had found it (13 of 179 shells in one fight) and left it, the round being closed. Rounds 8 and 9 had half a mend (e5_quiet). The gun of round 2's van and the turrets of rounds 7 to 9 ask for the same sound.
+
+**What it is now:**
+- **With an OPL4 of 256 KB or more** (docs/HW_OPL4.md D6) the shell is the nineteenth phrase of the wave part, on slot 1, beside everything else as in the arcade: msx/opl4/oki.asm ok_its and OK_SHL, msx/opl4/okiload.asm
+  OKL_SHL. No other sound of the game changes, and no register is written in a way that the phrases had not. The signature of the set in the memory is 20: a cartridge that holds test ROM 71's loads again.
+- **Without one, on an OPL3 or with 128 KB** it stays in the slot, at priority 1 (the newer of equals sounds) and at volume 9.
+- **The level** is the arcade's against the tune, by the rule that set the phrases' (tools/v9k/fx72/mkshell.py): on the wave part 6 dB below full scale.
+
+**Verified (V):**
+- **V [FX72]** round 1's fight in the small machine, 40 s, he shooting every 8 ticks | not at all; test ROM 71, then this: with an OPL4 5 | 28 of 40 shells began, now 40 | 40; without one 3 | 18 of 40 | 43, now 27 | 28.
+  With an OPL4 his gun's shots (151 of 152, 0.20 s each) and the stomps (28 of 28) begin and last as before.
+- **V [FX72]** the same in openMSX, FS-A1GT with a MoonSound: 48 of 48 (22 before); the shells' samples in the recording are the ROM's, 6.02 dB below the voices'; 3.8 dB under the tune's level (the arcade 4.1). FS-A1ST without
+  an OPL4: 33 of 49 (15 before).
+- **V [FX72]** rounds 8 and 9 by the arcade's keys (runs n8q, n9q), with an OPL4: 175 of 175 and 82 of 82 (35 and 37 before), the stomps, the lobs, the cannon and the launches as many as before and none cut by a shell;
+  without one 155 and 52 (35 and 25).
+- **V [FX72]** the speed with an OPL4 (a phrase's start and its end are ten register writes, 0.6 ms in all, each with the interrupts held for one write only), test ROM 71, then this: round 9's fight 29.91 | 29.92
+  pictures a second, round 8's 29.66 | 29.70, round 1's, he shooting all the time, 26.2 | 26.0. Round 7 on a course on which nobody is ever shot, so that all its turrets fire: 307 | 300 pictures in 384 ticks, all of
+  them right (tests/test_ck7a.py asked for more than 300: now for more than 250). Without an OPL4 nothing changes.
+- **V [FX72]** tests/test_fx72.py (10 tests): the row and the phrase by the rule, whose the request is on every kind of OPL, its seven registers and its countdown, the fights; each refuses a wrong input (test ROM 71's rows, a
+  loader's question answered otherwise).
+
+**Known differences, for the notes:**
+- Without an OPL4 a third of the shells is still not heard, the voices and the newer shots having the slot; and in rounds 8 and 9 a shell may end a stomp early (5 of 18 before 0.33 s in run n9q) or a missile's launch (5 of 13).
+- The countdown of the phrase is by the row behind $4F's, which is 186 samples longer: its slot stays on its last, silent byte for one blank more.
+
+**Rooms:** docs/ROM_BUDGET.md, "fx72".

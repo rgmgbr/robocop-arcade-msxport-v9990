@@ -178,7 +178,7 @@ proc ea_on {n o} {
         debug set_watchpoint write_io {0xC4 0xC7} {} ea_w
         debug set_watchpoint write_io {0x7E 0x7F} {} ea_w
         debug set_bp $::ea_sn(op_cmd) [ea_sig op_cmd] {ea_put [format "M cmd %02X %s" [reg a] [ea_state]]}
-        debug set_bp $::ea_sn(okc1) [ea_sig okc1] {ea_put [format "M phrase %02X %s" [expr {[reg e] + 0x3E}] [ea_state]]}
+        debug set_bp $::ea_sn(okc1) [ea_sig okc1] {ea_put [format "M phrase %02X %s" [expr {[reg e] == 18 ? 0x28 : [reg e] + 0x3E}] [ea_state]]}
         debug set_bp $::ea_sn(op_tick1) [ea_sig op_tick1] {ea_put k}
     } else {
         debug set_bp $::ea_sn(mus_cmd) [ea_sig mus_cmd] {ea_put [format "M cmd %02X %s" [reg a] [ea_state]]}

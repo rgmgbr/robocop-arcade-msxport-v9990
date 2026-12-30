@@ -14,14 +14,15 @@ import hsvol  # noqa: E402
 ST = "opl_on 42 op_on 1 op_tune 5 op_fade 0 op_fdt 0 op_lvl 00 round %d map 2"
 
 
-def log(round_=4, mix=("1B", "00"), tl="0A", state=None, phrase="01", effect="06 2 13"):
-    """a small game: a start-up, map 1's tune, a voice, an effect; the same on another round, with that round's volumes as given"""
+def log(round_=4, mix=("1B", "00"), tl="0A", state=None, phrase="01", effect="06 2 13", shell="21"):
+    """a small game: a start-up, map 1's tune, a voice, ED-209's shell (fx72), an effect; the same on another round, with that round's volumes as given"""
     out, t = ["1.00000 M wav"], 2.0
-    for r, m, a, s, p, e in ((1, ("1B", "00"), "0A", ST % 1, "01", "06 2 13"), (round_, mix, tl, state or ST % round_, phrase, effect)):
+    for r, m, a, s, p, e, z in ((1, ("1B", "00"), "0A", ST % 1, "01", "06 2 13", "21"), (round_, mix, tl, state or ST % round_, phrase, effect, shell)):
         out += [f"{t:.5f} M init {ST % r}", f"{t:.5f} w F8 00", f"{t:.5f} w F9 00", f"{t:.5f} w F8 {m[0]}", f"{t:.5f} w F9 {m[1]}",
                 f"{t + .1:.5f} M done {ST % r}", f"{t + 1:.5f} M cmd 06 {ST % r}", f"{t + 1:.5f} 0 43 {a}", f"{t + 1:.5f} 0 B0 2A",
                 f"{t + 2:.5f} M state {s}", f"{t + 3:.5f} M phrase 48 {s}", f"{t + 3:.5f} w 50 FF", f"{t + 3:.5f} w 50 {p}",
-                f"{t + 3:.5f} w 68 80", f"{t + 4:.5f} V {e}", f"{t + 9:.5f} M cmd FF {s}"]
+                f"{t + 3:.5f} w 68 80", f"{t + 3.5:.5f} M phrase 28 {s}", f"{t + 3.5:.5f} w 51 FF", f"{t + 3.5:.5f} w 51 {z}", f"{t + 3.5:.5f} w 69 80",
+                f"{t + 4:.5f} V {e}", f"{t + 9:.5f} M cmd FF {s}"]
         t += 10
     return "\n".join(out) + "\n"
 
@@ -40,7 +41,8 @@ class Volumes(unittest.TestCase):
         faded, low = (ST % 4).replace("op_fade 0", "op_fade 7"), (ST % 4).replace("op_lvl 00", "op_lvl 0A")
         for name, k in {"the music's mix lower": {"mix": ("36", "00")}, "the voices' mix lower": {"mix": ("1B", "09")}, "a carrier softer": {"tl": "14"},
                         "the tune starts faded": {"state": faded}, "the carriers' offset": {"state": low}, "a voice not full": {"phrase": "15"},
-                        "an effect at the old volume": {"effect": "06 2 2"}, "a voice silent": {"phrase": "FF"}}.items():
+                        "an effect at the old volume": {"effect": "06 2 2"}, "a voice silent": {"phrase": "FF"}, "the shell at a voice's level": {"shell": "01"},
+                        "the shell silent": {"shell": "FF"}}.items():
             with self.subTest(name):
                 self.assertTrue(self.verdict(**k), "the check passes " + name)
 

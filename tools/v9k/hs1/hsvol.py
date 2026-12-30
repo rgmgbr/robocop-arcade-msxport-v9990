@@ -23,6 +23,7 @@ TUNES = {1: "$33", 2: "$38", 3: "$32", 4: "$3C", 5: "$31", 6: "$35", 7: "$37", 8
 MIX = {0xF8: 0x1B, 0xF9: 0x00}                      # map 1's: the FM at the chip's own -9 dB, the wave part at 0 dB
 UP = [0, 7, 13] + [15] * 13                         # msx/sound.asm fx_up: an effect's volume with an OPL4 (+16.5 dB, 15 at most)
 FULL = 0x01                                         # a phrase's TL register: 0 dB, the level at once
+LEVEL = {0x28: 0x21}                                # but ED-209's shell's: 6 dB below it (fx72: tools/v9k/fx72/mkshell.py; tests/test_fx72.py holds the two together)
 FADED = 2.5                                         # seconds from a round's fade to the boss's tune: the arcade's 63 ticks are 2.10, map 1's 64 2.14 (docs/HW_OPL4.md G4)
 STOPPED = 4.0                                      # and from the stop at the boss's end to the jingle: map 1's 3.75
 CARRIERS = {0x43, 0x44, 0x45, 0x4B, 0x4C, 0x4D, 0x53, 0x54, 0x55}
@@ -195,7 +196,7 @@ def verdict(runs):
             if whole:
                 first.setdefault(p["q"], (n, p["tl"]))
         for p in phrases(run):
-            if p["tl"] != FULL:
+            if p["tl"] != LEVEL.get(p["code"], FULL):
                 bad.append(f"{run.d.name} {p['t']:.2f} s, {p['place']}: the voice ${p['code']:02X} at TL {p['tl']}, not full")
         for place, es in effects(run).items():
             for c, (_, v) in es.items():

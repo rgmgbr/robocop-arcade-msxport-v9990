@@ -96,7 +96,7 @@ proc hv_on {n o} {
         set ::hv_rb [debug set_bp [peek16 [reg sp]] {} {debug remove_bp $::hv_rb; hv_put "M done [hv_state]"}]
     }
     debug set_bp $::hv_sn(op_cmd) [hv_sig op_cmd] {hv_put [format "M cmd %02X %s" [reg a] [hv_state]]}
-    debug set_bp $::hv_sn(okc1) [hv_sig okc1] {hv_put [format "M phrase %02X %s" [expr {[reg e] + 0x3E}] [hv_state]]}
+    debug set_bp $::hv_sn(okc1) [hv_sig okc1] {hv_put [format "M phrase %02X %s" [expr {[reg e] == 18 ? 0x28 : [reg e] + 0x3E}] [hv_state]]}
     debug set_bp $::hv_sn(pq_v) [hv_sig pq_v] {hv_put [format "V %02X %d %d" [peek [expr {[reg ix] + $::hv_sn(PS_CMD)}]] [reg c] [reg a]]}
     set ::hv_wav [file join $o opl4.wav]
     after time 1 {file delete $::hv_wav; record start -audioonly -stereo $::hv_wav; hv_put "M wav"}

@@ -786,3 +786,9 @@ were never changed.
 - **Page 0:** `obj_bullets` with `obj_robs` ends where `obj_bullets` ended, at `obu_flash` (0C0Bh), to the byte; `obj_shots` has the length that it had. Rounds 4 to 9 lay their own code over fixed places of page 0:
   no label there has moved.
 - A change of round 1's or round 2's cells wants a whole `make rom`: rounds 4 to 9 take equal cells from them by their place.
+
+## Measured: V9990 edition, fx72, ED-209's shell as a phrase of the OPL4's (2026-12-30)
+
+- **No new bank and no new sample:** the shell's bytes are the effects' own (`$28`, 2,063 with its zeros). In the OPL4's wave memory they take 2,000 bytes behind $4B's: 136,052 bytes in all, of 262,144.
+- **The sound bank** (3Fh): 6,077 bytes, 11 left before the OPL pages' table (97C8h); 4 before this step. x_snd_init's two clears of the RAM are one loop now, which gave the room.
+- **FAR16** (bank 42; the phrases' loader): 6,140 of 6,144 bytes below B800h, 4 left (8 before).

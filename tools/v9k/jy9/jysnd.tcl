@@ -38,7 +38,7 @@ proc js_row {} { set ::js_c [reg c] }
 debug set_bp $::rg_label(sfx) {} js_req
 debug set_watchpoint write_mem $::rg_label(mus_q) {$::wp_last_value != 0} {js_put [format "M %02X %04X" $::wp_last_value [reg pc]]}
 debug set_bp $::js_s(pq_take) {[js_in]} js_take
-debug set_bp $::js_s(okc1) {[js_in]} {js_put [format "V %02X" [expr {[reg e] + 0x3E}]]}
+debug set_bp $::js_s(okc1) {[js_in]} {js_put [format "V %02X" [expr {[reg e] == 18 ? 0x28 : [reg e] + 0x3E}]]}
 debug set_bp $::js_s(ok_jg) {[js_in]} {js_put "J"}
 proc js_close {} { catch { flush $::js_f } }
 after time 5 js_fl

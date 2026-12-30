@@ -27,6 +27,7 @@ import r7cmp  # noqa: E402
 from machine import LN, S, Build, Machine, labels  # noqa: E402
 
 LATE = {0x3F: 42.0}                                             # ms: a request waits for the V9958's next blank (16.7) and its line, 25 at most; his punch one blank more, for the cry (msx/sound.asm pv_hold)
+SHELL = 0x28                                                    # the shell of ED-209, of round 2's van and of the turrets: from step fx72 on a phrase of an OPL4 with 256 KiB of wave RAM or more (msx/opl4/oki.asm OK_SHL)
 COIN = 0x05                                                     # the coin slot's: no machine here has one
 TUNE = {1: 0x33, 2: 0x38, 3: 0x32, 4: 0x3C, 5: 0x31, 6: 0x35, 7: 0x37, 8: 0x3A, 9: 0x39, 10: 0x3D, 11: 0x3B, 0xFE: 0xC2, 0xFF: 0x01}      # mus_q's requests (docs/HW_OPL4.md, 3): the fade as its first step, the stop
 TUNES = set(range(0x31, 0x3E)) - {0x34, 0x36}
@@ -50,7 +51,8 @@ class Ear(Machine):
 
             def phrase(q):
                 if q.L.m_get(q.m, 2) == q.b.g["SND_BANK"]:
-                    q.phr.append((q.t, 0x3E + (q.L.m_get(q.m, 11) & 255)))
+                    e = q.L.m_get(q.m, 11) & 255
+                    q.phr.append((q.t, SHELL if e == 18 else 0x3E + e))
 
             def tune(q):
                 if q.L.m_get(q.m, 2) == q.b.g["SND_BANK"]:
@@ -81,11 +83,17 @@ class Rom:
     def __init__(self, prefix):
         self.rom = Path(prefix + ".rom").read_bytes()
         self.lab = {**labels(prefix + ".labels"), **labels(prefix + ".snd.labels")}
-        self.oki = [b >> 6 for b in self.at("oki_tab", 18)]
+        self.oki = {0x3E + i: b >> 6 for i, b in enumerate(self.at("oki_tab", 18))}
+        if "OK_SHL" in self.lab:
+            self.oki[SHELL] = self.at("oki_tab", 1, self.lab["OK_SHL"])[0] >> 6
 
     def at(self, name, n, off=0):
         a = self.lab["SND_BANK"] * 8192 + self.lab[name] - 0x8000 + off
         return self.rom[a:a + n]
+
+    def phrase(self, c, wave=640):
+        """is this command a phrase of an OPL4's with so many KiB of wave RAM"""
+        return c in self.oki and wave >= (256 if c == SHELL else 128)
 
     def cmd(self, a):
         """a request's command: a projectile's type 50h-5Fh, his weapon 60h-63h (pq_pseudo)"""
@@ -135,7 +143,7 @@ def capture(rom, folder):
         if c > 255:
             continue
         got = msxsfx.sound_of(x, fs, t0, min(t1, t0 + msxsfx.SPAN.get(c, 4.0)))
-        use = used & 0x3F | (0x100 << rom.oki[c - 0x3E] if 0x3E <= c < 0x50 else 0)
+        use = used & 0x3F | (0x100 << rom.oki[c] if 0x3E <= c < 0x50 else 0)
         out[c] = (use or off, len(got[0]) / msxsfx.RATE if got else 0.0)
     return out
 
@@ -173,14 +181,14 @@ def heard(prefix, run, rom, opl=1, gate=False, noise=0, phase=0, build=None):
         if opl and c == 0x3B:                                   # (the clear's jingle: the YM3812's tune)
             out.append(Sound(t, tick, c, rom.row(c)["n"] / msxsfx.RATE, "", 0, 0))
             continue
-        if opl and 0x3E <= c < 0x50:                            # (the phrases: on the OPL4's wave part, a slot for each of the OKI's voices)
+        if opl and rom.phrase(c, m.WAVE):                       # (the phrases: on the OPL4's wave part, a slot for each of the OKI's voices)
             k = next((i for i, (u, d) in enumerate(left) if d == c and -0.001 <= u - t < 0.06), None)
             if k is None:
                 out.append(Sound(t, tick, c, None, "", 0, 0))
                 continue
             u = left.pop(k)[0]
             sec = rom.row(c)["n"] / msxsfx.RATE
-            cut = next(((w - u, d) for w, d in m.phr if w > u and rom.oki[d - 0x3E] == rom.oki[c - 0x3E]), (9e9, ""))
+            cut = next(((w - u, d) for w, d in m.phr if w > u and rom.oki[d] == rom.oki[c]), (9e9, ""))
             out.append(Sound(t, tick, c, min(sec, cut[0]), cut[1] if cut[0] < sec - 0.02 else "", (u - t) * 1000, 0))
             continue
         if c >= 0x50 or not rom.row(c)["n"]:
@@ -276,7 +284,7 @@ def main():
         a, r = [s for s in A if s.cmd == c], rom.row(c)
         q = summary(a)
         what = ("a tune" if c in TUNES else f"the rest of ${REST[c]:02X}, {(r['n'] - 64) / msxsfx.RATE:.2f} s, priority {r['pri']}" if c in REST and r["n"] else
-                f"{(r['n'] - 64) / msxsfx.RATE:.2f} s of {cap.get(c, (0, 0))[1]:.2f}, volume {r['vol']}, priority {r['pri']}" + (", a phrase of the OPL4's" if 0x3E <= c < 0x50 else "") if r["n"]
+                f"{(r['n'] - 64) / msxsfx.RATE:.2f} s of {cap.get(c, (0, 0))[1]:.2f}, volume {r['vol']}, priority {r['pri']}" + (", a phrase of the OPL4's" if rom.phrase(c) else "") if r["n"]
                 else "a stop" if r["use"] & 0x80 else "the coin's: none here" if c == COIN else "nothing, as the arcade" if c not in cap or not cap[c][1] else "AN EMPTY ROW")
         cells = []
         for o in z.opl:

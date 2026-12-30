@@ -301,7 +301,7 @@ def effects_of(r):
             if i is not None:
                 del asked[:i + 1]
             row = r.rom.row(c) if c < 0x52 else (0, 0, 0, 0, 0, 0)
-            oki = r.opl and (0x3E <= c <= 0x4F or c == 0x3B)
+            oki = r.opl and c in r.rom.voices
             want = None
             if oki or not row[2] or row[3] & 0x80:  # (a voice of the OPL4's; a stop; no sound)
                 continue

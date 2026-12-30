@@ -23,10 +23,12 @@
 ; at least 3.07 us: the datasheet's 88 master clocks are 2.60 us); the phrases' bytes at a fixed pace with no status
 ; read, as that game loads its own (at least 3 us a byte; its 2.8 us works on real machines). The whole load is
 ; bounded: about 0.5 s of bytes, plus the deadlines.
-; RAM: OPLR (opl_init's scratch then, as oi_ram's): +0 the data's next address (3 bytes), +3 the phrase, +4 its
+; (fx72, V9K) Behind $4B, with 256 KiB or more, ED-209's shell $28 (2,000 bytes, 21 ms): 136,052 bytes in all.
+; RAM: OPLR (opl_init's scratch then, as oi_ram's): +0 the data's next address (3 bytes), +4 the phrase's
 ; bank, +5 the rows' base; oi_ram's OKL_LAT (1: a memory read gives the byte before) kept; op_fix (+126) read.
 
 OKL_MAG:   equ 00F8h            ; the signature: 2000F8h-2000FBh
+OKL_SHL:   equ 18                 ; (fx72) ED-209's shell $28 (msx/opl4/oki.asm OK_SHL): its header at 2000D8h, its bytes behind $4B's, 256 KiB or more
 OKL_LAT:   equ OPLR+125         ; (TM2B: +126 is op_fix now) oi_ram's read latch flag
 op_fix:    equ OPLR+126         ; (TM2B) msx/opl4/player.asm's op_fix (opl_init sets it; okl_bz may)
 
@@ -75,8 +77,14 @@ okl2:
         jr c,okl2
         ld a,(opl_on)
         cp 0Ah
-        ld a,0Dh                ; $4B with 256 KiB or more
-        call nc,okl_one
+        jr c,okl_4
+        ld a,0Dh                ; $4B with 256 KiB or more,
+        call okl_one
+        if V9K
+        ld a,OKL_SHL            ; (fx72) and ED-209's shell $28
+        call okl_one
+        endif
+okl_4:
         ld hl,OKL_MAG           ; the signature, last (ots: and the byte behind it, okl_sw's)
         call okl_a20
         ld hl,okl_sig
@@ -259,14 +267,19 @@ okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
         ld e,l
         jr okl_wr
 
-okl_one:                        ; phrase A (command 3Eh + A): its header, then its bytes (A kept)
+okl_one:                        ; phrase A (command 3Eh + A; (fx72) OKL_SHL: 28h): its header, then its bytes (A kept)
         push af
         if LAB == 55            ; (PR5, the probe build only) the phrase's load timed (msx/equ.inc P5_TP; PR5b, U5:
         call P5J_LP0            ; P5J_LP0, P5J_LDT at each bank, P5J_LP1 at the end, so that no time wraps)
         endif
-        ld (OPLR+3),a
         ld l,a                  ; its row: sfx_tab + 8 x (3Eh + A)
         ld h,0
+        if V9K
+        cp OKL_SHL
+        jr nz,okl_ro
+        ld hl,028h-03Eh
+okl_ro:
+        endif
         add hl,hl
         add hl,hl
         add hl,hl
@@ -274,8 +287,7 @@ okl_one:                        ; phrase A (command 3Eh + A): its header, then i
         add hl,de
         push hl
         pop ix
-        ld a,(OPLR+3)           ; its header at 200000h + 12 x A
-        ld l,a
+        ld l,a                  ; its header at 200000h + 12 x A
         add a,a
         add a,l
         add a,a
@@ -302,17 +314,13 @@ okl_one:                        ; phrase A (command 3Eh + A): its header, then i
         call okl_wd
         ld e,l
         call okl_wd
-        inc hl                  ; the end, stored negated
+        ld a,h                  ; the end, stored negated: the loop's inverse
+        cpl
+        ld e,a
+        call okl_wd
         ld a,l
         cpl
-        ld l,a
-        ld a,h
-        cpl
-        ld h,a
-        inc hl
-        ld e,h
-        call okl_wd
-        ld e,l
+        ld e,a
         call okl_wd
         ld hl,okl_hdr
         ld b,5
@@ -379,8 +387,9 @@ okl7:
         ret
 
 okl_hdr:   db 000h,0F0h,000h,0FFh,000h  ; LFO/VIB, AR/D1R, DL/D2R, RC/RR, AM
-okl_sig:   db "OKI",19,11h              ; the signature, with the set's number (ots: 18 up to test ROM 67, whose $4B was no voice: a cartridge that
-                                        ;   still holds that set loads again), and which phrase lies in the last place (okl_sw)
+okl_sig:   db "OKI",20,11h              ; the signature, with the set's number (ots: 18 up to test ROM 67, whose $4B was no voice; fx72: 19 up to test
+                                        ;   ROM 71, without ED-209's shell: a cartridge that still holds such a set loads again), and which phrase lies
+                                        ;   in the last place (okl_sw)
 
 okl_rr:                         ; (S1d) A = the wave part's register A (oi_ram's)
         push af

@@ -85,6 +85,7 @@ class Rom:
         self.bank3f = self.lb["SND_BANK"] * 0x2000
         self.up = list(self.at("fx_up", 16))
         self.pseudo = list(self.at("pq_pseudo", 20))
+        self.voices = {*range(0x3E, 0x50), 0x3B, *([0x28] if "OK_SHL" in self.sn else [])}      # what an OPL4 plays (fx72: ED-209's shell with 256 KiB of wave RAM or more, as openMSX's has)
 
     def at(self, label, n):
         a = self.bank3f + self.sn[label] - 0x8000

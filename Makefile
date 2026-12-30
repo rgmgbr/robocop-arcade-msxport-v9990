@@ -1260,6 +1260,7 @@ v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9r8 v9r9 v9bonus sfx
 	$(VPYTHON) -I tools/v9k/om4/mkr7sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r7sfx
 	$(VPYTHON) -I tools/v9k/ocs/mkr8sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r8sfx
 	$(VPYTHON) -I tools/v9k/ots/mkr9sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r9sfx
+	$(VPYTHON) -I tools/v9k/fx72/mkshell.py $(BUILD)/mame/sfx $(BUILD)/conv $(BUILD)/rom/sfx_tabv.inc $(BUILD)/rom/oki_shell.inc
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 # bn1 (2026-12-18, docs/V9990_BONUS_PLAN.md): the shooting bonus round (round 3) as the V9990's data, from the set, the
@@ -1273,6 +1274,8 @@ v9rom:
 # (eq1s) the name entry's letter $2D: $(BUILD)/v9k/q15sfx (Q15S), its row put into the same file (tools/v9k/eq1s/mkq15sfx.py)
 # (om4s) round 7's spike $29: $(BUILD)/v9k/r7sfx (V7S), its row put into the same file (tools/v9k/om4/mkr7sfx.py)
 # (ocs) round 8's laser $27: $(BUILD)/v9k/r8sfx (R8S), its row put into the same file (tools/v9k/ocs/mkr8sfx.py)
+# (fx72) ED-209's shell $28 at the arcade's level against the music: its row in the same file, and its byte as an OPL4's phrase, oki_shell.inc
+# (tools/v9k/fx72/mkshell.py)
 # (ots) round 9's missile $21 and the talk's voice $4B: $(BUILD)/v9k/r9sfx (R9S), their rows put into the same file (tools/v9k/ots/mkr9sfx.py)
 V9BON := $(BUILD)/v9k/bonus
 .PHONY: v9bonus

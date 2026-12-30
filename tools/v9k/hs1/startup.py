@@ -82,7 +82,7 @@ class Mem:
             self.raw[a] = v
 
 
-SIGN = b"OKI\x13"                                       # msx/opl4/okiload.asm okl_sig; behind it the phrase in the last place, $4F at first
+SIGN = b"OKI\x14"                                       # msx/opl4/okiload.asm okl_sig; behind it the phrase in the last place, $4F at first
 LAST = 0x11
 
 

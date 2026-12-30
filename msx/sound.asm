@@ -127,17 +127,29 @@ MV_SIZE:    equ 16
 
 x_snd_init:                       ; (init, before the interrupt routine) no tune, the chips silent
         ld hl,mus_q
+        if V9K                  ; (fx72) in one go, the effects' bytes being right behind the music's: the bank is full
+        ld b,SFXR_END-mus_q
+        if SNDR_END != SFXR
+        error "msx/sound.asm: the effects' bytes are not right behind the music's (msx/ram.inc)"
+        endif
+        if SFXR_END-mus_q > 255
+        error "msx/sound.asm: over 255 bytes to clear"
+        endif
+        else
         ld b,SNDR_END-mus_q
+        endif
 si_clr:
         ld (hl),0
         inc hl
         djnz si_clr
+        if V9K == 0
         ld hl,SFXR              ; (isr_install saves isr_head afterwards)
         ld b,SFXR_END-SFXR
 si_clr2:
         ld (hl),0
         inc hl
         djnz si_clr2
+        endif
         call opl_init           ; (S1ab) an OPL4 or an OPL3 at C4h (msx/opl4/player.asm)
         ld hl,ps_init           ; the effects' slot: SCC channel 2
         ld de,pcm_s+PS_CH

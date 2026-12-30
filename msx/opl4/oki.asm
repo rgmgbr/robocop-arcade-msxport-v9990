@@ -21,10 +21,13 @@
 ; (S1f) With any OPL (opl_on nonzero) the stage clear's jingle $3B, the arcade's YM3812 tune that v1.0.0 plays as
 ; an effect (the SCC's PCM), is the OPL player's tune OPL_TUNES (msx/opl4/player.asm, tools/opl4/opl4music.py):
 ; ok_jg asks for it through mus_q, which opl_tick reads in the same VBL (snd_isr follows pcm_vbl_go everywhere).
+; (fx72) V9K, 256 KiB of wave RAM or more: ED-209's shell $28 is a nineteenth phrase, OK_SHL, tone 402, on slot 1, the OKI's second voice's (the
+; hostages' $47 and $4F, which no fight with an ED-209 has). Started, counted and ended as the others.
 
 ok_cnt: equ mus_on              ; (OR2) 4 bytes: each slot's VBLs to its phrase's end (0: none). v1.0.0's mus_on to
                                 ; mus_fade (msx/ram.inc), which only its own music player uses: never with an OPL;
                                 ; zeroed by snd_init
+OK_SHL: equ 18                  ; (fx72) the phrase behind $4F: ED-209's shell $28
 
 ok_cmd:                         ; C = the command (pcm_req's pq_cmd, opl_on nonzero); not the OPL's: back to pq_c1
         ld a,c
@@ -53,22 +56,21 @@ ok_play:                        ; (HW61; msx/sound.asm x_snd_tick, before the tu
         call sr_now             ; an effect's ring filled behind each: the V9990's blank work may come in next, and line 0's refill late
         jr ok_play
 ok_its:                         ; C = a command: carry, E = the phrase, when it is the OPL4's
-        ld a,c
+        ld de,0A00h+OK_SHL      ; (fx72) ED-209's shell $28, the phrase behind $4F, with 256 KiB of wave RAM or more (opl_on 0Ah on): asked for as
+        ld a,c                  ;   a projectile's type 5 (msx/bullets.asm eb_fire), as the ring holds it, or by its command (msx/sound.asm pcm_req
+        cp 055h                 ;   has turned the one into the other). One of the YM2203's sounds, it had the SCC's one slot, which his gun and its
+        jr z,oki1               ;   stomp hold for nearly the whole fight: here it sounds beside them, as in the arcade
+        cp 028h
+        jr z,oki1
         sub 03Eh
         cp 18
         ret nc
         ld e,a
+        ld d,6                  ; (opl_on 6: 128 KiB, which hold every phrase of the OKI's that a round asks for: msx/opl4/okiload.asm okl_sw; no wave
+oki1:                           ;   RAM, opl_on 1-3: v1.0.0's path)
         ld a,(opl_on)
-        cp 6                    ; (no wave RAM, opl_on 1-3: v1.0.0's path)
+        cp d
         ccf
-        ret nc
-        cp 0Ah                  ; 256 KiB of wave RAM or more (opl_on 0Ah on): every phrase on the wavetable
-        ccf
-        ret c
-        ld a,e
-        cp 0FFh                 ; (ots: 0Dh until test ROM 67, $4B, which 128 KiB did not have: msx/opl4/okiload.asm okl_sw has put it there when
-        ret z                   ;   round 9 asks for it. No phrase is 0FFh: the closed rounds keep their cycles)
-        scf
         ret
         else
         sub 03Eh
@@ -84,7 +86,7 @@ ok_its:                         ; C = a command: carry, E = the phrase, when it 
         cp 0Dh                  ; ($4B: in the wave RAM with 256 KiB or more only)
         jp z,pq_c1
         endif
-okc1:                           ; E = the phrase (0-17)
+okc1:                           ; E = the phrase (0-17; (fx72) OK_SHL)
         ld hl,oki_tab
         if V9K
         ld d,0
@@ -226,6 +228,9 @@ okt2:
         ret
 
         include "oki_tab.inc"   ; tools/opl4/okiwave.py
+        if V9K
+        include "oki_shell.inc" ; (fx72) the phrase OK_SHL's, on slot 1 (tools/v9k/fx72/mkshell.py). Its countdown is by the row behind $4F's, the
+        endif                   ;   pair $3F+$48's, which is 186 samples longer than its own: a VBL more on its zero (tests/test_fx72.py)
         if (V9K == 0) & ((oki_tab & 0FFh) > 0EEh)
         error "msx/opl4/oki.asm: oki_tab crosses a 256-byte page (okc1 adds to L only)"
         endif

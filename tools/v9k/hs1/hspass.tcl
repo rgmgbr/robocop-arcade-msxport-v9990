@@ -97,7 +97,7 @@ proc hp_start {} {
         set ::hp_rb [debug set_bp $::hp_ra {} {debug remove_bp $::hp_rb; hp_mark "done [hp_state]"}]
     }
     debug set_bp $::sn_label(op_cmd) [hp_sig op_cmd] {hp_mark [format "cmd %02X %s" [reg a] [hp_state]]}
-    debug set_bp $::sn_label(okc1) [hp_sig okc1] {hp_mark [format "phrase %02X" [expr {[reg e] + 0x3E}]]}
+    debug set_bp $::sn_label(okc1) [hp_sig okc1] {hp_mark [format "phrase %02X" [expr {[reg e] == 18 ? 0x28 : [reg e] + 0x3E}]]}
     debug set_bp $::rg_label(sfx) {} {hp_mark [format "sfx %02X" [reg a]]}
     foreach {t h} $::hp_pause { after time $t [list hp_pz $h] }
     if {$::hp_wav} { after time 1 {record start -audioonly -stereo [file join $::hs_o opl4.wav]; hp_mark "wav"} }
