@@ -13681,3 +13681,16 @@ byte for byte what a second clone builds. The user's answer on test ROM 70 had b
 **Rooms:** docs/ROM_BUDGET.md, "fx72".
 
 **Tools:** tools/v9k/fx72: mkshell.py (the row and the phrase, by the rule), fx72_omsx.tcl (the fights recorded in openMSX), shellear.py (the shells in the recordings), speed.py (the fights' speed).
+
+### Test ROM 72: ED-209's shots are heard (2026-12-30)
+
+**Test ROM 72 sent on 2026-12-30 20:47**, built from 73e1f749 (the ROMs' own code: 26e13df1) in a new clone of the public repository: 1,191 tests, 9 skipped, 0 failed, four lints. Plain 4fd27215, F5 0131f09a and INVUL_F5 5d71d188, all three
+byte for byte what a second clone builds. The user's answer on test ROM 71 had been: "a animacao do ed209 ficou perfeita agora com os sprites dos tiros. mas os tiros do ed209 nao tem som".
+
+**In openMSX** (FS-A1GT with a MoonSound, FS-A1ST without an OPL4):
+- round 1's fight with each of the three ROMs, rounds 8 and 9 by the arcade's keys: the section above. With an OPL4 every shell asked for begins (48 of 48, 47 of 47, 82 of 82, 175 of 175), without one 33 of 49.
+  The recordings by tools/v9k/eq2/ears.py: no wrong sample in the effects' ring in any round, no jump, no silence, the voices as they were; its remarks are those of test ROM 71's recordings;
+- a game by F5 through the nine rounds, the ending, the name entry and the front, the INVUL_F5 ROM (tools/v9k/hs1/hspass.tcl, hswire.py --check): each of the 14 start-ups of the OPL4 is round 1's write by write;
+- nobody at the keys for 100 s from the power-on, both machines, under the real chip's rules of tools/v9k/hv1/chip.tcl: the front's pictures are test ROM 71's, frame by frame (memory, palette, registers) from the title's first load on.
+
+**What is not proven:** no real machine has run test ROMs 57 to 72. The user's own test of 72 is open. Release candidate 1 on GitHub is still test ROM 70, without the mends of 71 and 72.
