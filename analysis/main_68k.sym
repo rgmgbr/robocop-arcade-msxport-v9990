@@ -990,3 +990,8 @@ be06 ed209_gun_at the gun's place from the feet by body frame - 1: (35, -74), (3
 #   are the ITEM marker's done bit (bit 0), not a flash.
 d4cc hit_box_05 the motorcycle's (type 5) hit box, frames 1-3: (0, -26, 8, 26), as the port's eh_bike box
 ce68 touch_box_05 the motorcycle's touch box (touch_boxes, type 5): (0, -26, 8, 26)
+
+# ED-209's shells and the flash at its gun (fx71, 2026-12-30; REA on maincpu.bin, checked against MAME's recordings of round 1)
+bf52 ed209_gun_flash draws the flash at its gun, called by task_14 ($74AC) for each projectile whose +$00/+$01 is $0502 (its shells), its spark's ticks too: while +$25 is set and +$24 under 2, the record $3AC74[(+$26 - 1) x 2 + (+$24)] at the shell's first place (+$18, +$1A), mirrored as the shell (REA; MAME)
+3ac74 ed209_flash_frames longs by its gun's frame 1-3 (x 2) and the picture (+$24): 0 in the shell's first tick (three cells), 1 in its third (one cell), none in the second; palette 4 (MAME, round 1: every shell of the fight)
+be26 ed209_muzzle its gun's muzzle from the gun's place ($BE06) by the gun's frame - 1: (18, 5), (9, 22), (-6, 38); dx negated facing left (REA)

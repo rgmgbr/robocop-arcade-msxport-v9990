@@ -777,3 +777,12 @@ were never changed.
 - **Page 0 in a picture (segment 9):** nothing new is taken. The queue of names `M8_NQ` has 533 bytes: 413 at the most in play with ED-209 on the stage (491 reckoned over every pair of his pictures; 520 are his), 529 without him, in the climb.
 - **Page 0 in a window (rounds 4 to 9):** `M4_SW`, 40 bytes at 1C20h, holds layer A's next view and the frame routine's piece that writes it; the walk's loop before it (`S4_W1`) must end there. 24 bytes are free behind it (1C48h to 1C5Fh).
 - FAR37 (the windows of rounds 4 to 9) has 6,233 bytes of its 6,272: 39 left, as before.
+
+## Measured: V9990 edition, fx71, the flash at ED-209's gun and the whole double shot (2026-12-30)
+
+- **No new bank.** Round 1's pictures: 1,829 cells of the 1,856 that the V9990 holds for them (tools/v9k/mkv9game.py stops past it): 30 of the street thug's in palette 12 out, the flash's in. Round 2's own cells:
+  1,316 of 1,316. **No cell more fits in round 2** unless another leaves.
+- **FAR33** (bank 59): its first part ends at A676h; the room for streams behind it begins at 0680h (`V9R9ROOMS`; 0600h before), 1,408 bytes, of which the streams take what they took.
+- **Page 0:** `obj_bullets` with `obj_robs` ends where `obj_bullets` ended, at `obu_flash` (0C0Bh), to the byte; `obj_shots` has the length that it had. Rounds 4 to 9 lay their own code over fixed places of page 0:
+  no label there has moved.
+- A change of round 1's or round 2's cells wants a whole `make rom`: rounds 4 to 9 take equal cells from them by their place.

@@ -879,10 +879,10 @@ MAME's 9,000 ticks of map 1 (make v9cap) give every angle the arcade fires there
 | gunmen | 2 right-down | $168 (6) | (3, 4) | $168 | $16B |
 | gunmen | 6 left-down | $168 X (665) | (-3, 4) | $168 X | $16B X |
 | gunmen | 4 down | $16A (167) | (0, 6) | $16A | $16D |
-| ED-209 (type 5) | 7 | $6A8 X (247) | (-4, 2) | $6A8 X | none |
-| ED-209 | 6 | $6A6 X (99) | (-3, 4) | $6A6 X | none |
-| ED-209 | 5 | $6A7 X (2) | (-2, 5) | $6A7 X | none |
-| ED-209 | 1-3 (facing right) | not fired in MAME's play | | $6A8, $6A6, $6A7 | none |
+| ED-209 (type 5) | 7 | $6A8 X (247) | (-4, 2) | $6A8 X | $3AC74's (corrected by FX71: "none" was wrong) |
+| ED-209 | 6 | $6A6 X (99) | (-3, 4) | $6A6 X | likewise |
+| ED-209 | 5 | $6A7 X (2) | (-2, 5) | $6A7 X | likewise |
+| ED-209 | 1-3 (facing right) | not fired in MAME's play | | $6A8, $6A6, $6A7 | likewise |
 
 - The cells: the port's records come from the same tables (task_14 $3893E, proj_dirs $70D2); K3n drops their Y flip
   (FUN_74BA flips X only: +$15 mirrors the offset). V by construction; in a picture only the left one (pairs 366-374).
@@ -13584,3 +13584,47 @@ On the user's yes ("Sim corrija") "testings:" is "testing:" and the heading over
 **What is not proven:** no real machine has run test ROMs 57 to 70.
 
 **Release candidate 1 of 1.0.0 (2026-12-26, the user's order: "publique as 3 roms como release candidate no meu github"):** test ROM 70's three ROMs with their notes, the testers' page and the openMSX scripts, as they were sent, in the pre-release v1.0.0-rc1, its tag on e8abf315, the commit they were built from. Its page: docs/RELEASE_V9990_v1.0.0-rc1.md. Release 1.0.0 waits for real machines and for the user's order.
+
+## FX71 (2026-12-30): the flash at ED-209's gun and its shells' places in round 1; RoboCop's double shot whole in round 2; for test ROM 71
+
+**What the user saw on test ROM 70** (v1.0.0-rc1): round 1's ED-209 shoots out of line with its gun, and the flash at the gun is missing; one of RoboCop's weapons, the double shot that goes through the
+enemies (weapon 2), is deformed when he aims up to the left. The rest "seems perfect".
+
+**What was wrong:**
+- **The shells' places.** `ed_gun_at` and `ed_muzzle` (build/conv/ed209_tab.inc) are at 80 %, the size at which the MSX2 edition draws ED-209. This edition draws it at the arcade's size (K3f), but its shells
+  still left the smaller one's gun: 9 to 19 dots below and behind the muzzle (6 to 11 across, 7 to 15 up). Rounds 8 and 9 have their own tables, at full size.
+- **The flash.** K3n looked for the cells of $389CE, the gunmen's flash, and wrote "none" for ED-209's shells. They have another one: the arcade's $BF52 (docs/ARCADE_ANALYSIS.md, "The projectiles").
+  Rounds 8 and 9 have it (msx/v9k/v9boss8.asm, v9boss9.asm b8_fl); round 1, closed eleven days before, was never gone back to.
+- **The double shot.** m2f's set took the code of the first entry of each of its pictures as one 16 x 16 cell at the shot's place: a quarter of the picture on a slope, half of it up, down and across. And
+  page 0's `obj_shots`, for which weapon 2's codes have had weapon 0's kinds since F5's b4b, drew weapon 0's bolt over it. Only round 2 was so: rounds 5, 7, 8 and 9 have their own records and code. M2I2
+  had checked its place across, where it is nearly right, and no picture of another aim.
+
+**What it is now:**
+- **The shells** leave the arcade's own places (tools/msxed209.py writes both tables, `if V9K`). In rounds 1 and 2 they stand one dot further right and down, as in the arcade, and in front of RoboCop:
+  `obj_robs` (page 0) draws them before him from the boss on, by FAR33's `de_shl`.
+- **The flash:** twelve records (`V9_EDMF`), the arcade's two pictures for each of the gun's three frames and either side, at the shell's first place in its first tick and in its third (`eb_tab` +13 counts to
+  3 now), before its shell. It is of a class of its own, `OC_FLASH`: where it would be a line's 17th sprite it alone is left out.
+- **The double shot** is two sprites in every aim (tools/v9k/fx71/fx71_w2.py, for tools/v9k/m2d/mkv9map2.py): the arcade's halves up, down and across; a slope, 23 x 24 dots, cut into two squares. Eight
+  pictures, six cells. `obj_shots` leaves its codes to FAR33's `ds_w2`.
+- **For the room of it:** the street thug's records in palette 12, which no record of round 1's list asks for, share palette 10's (30 cells); the streams' room in FAR33 begins at 0680h, not 0600h.
+
+**Verified (V):**
+- **V [FX71]** tests/test_fx71.py (11 tests, on the build's own code in the small machine): in round 1's real fight, with a player on either side of ED-209, every shell's first place is the program's words by its
+  frame and its gun's; the flash is the arcade's picture dot by dot in the shell's first and third tick, and none in the second and the fourth. The double shot in its eight aims is the arcade's picture dot by dot,
+  in two sprites, in rounds 2, 5, 7, 8 and 9 (three sprites on a slope in the last four). Each check refuses another flash, another aim, and weapon 0's bolt put back.
+- **V [FX71]** the arcade itself, by a MAME run with weapon 2 in his hand: up, both slopes up and across, 190 ticks: the cells of fx71_w2.py and no other, at its places.
+- **V [FX71]** ED-209's fight with six pilots, 40 s each: 6,316 pictures, never more than 16 sprites on a line. (With the flash in the class of what never leaves: 17 in 2 of 6,280.) Of 117 shells every one shows the
+  first picture of the flash and 99 the second: the others' third tick had no picture (26 pictures a second in that fight for 30 ticks).
+- **V [FX71]** every record of rounds 1, 2, 4, 5, 7, 8 and 9, by its number, drawn from test ROM 70 and from this one: the same dots, but for the twelve of the flash, the sixteen of the double shot, the thug's in
+  palette 12, and numbers that a round does not draw.
+- **V [FX71]** rounds 1 and 2 whole, by keys from the tick's number and the game's state alone, seven games beside test ROM 70: round 1 in play is the same in every tick up to ED-209's first shell (1,788 and 1,804
+  ticks). The others part before it: the crowd's gate decides once a picture, and a picture takes a few microseconds more or less. Test ROM 70 parts from itself in the same way when the processor is 1 % slower.
+  Rounds 5, 7 and 8 are the same in every tick (2,500, 2,648 and 4,297); rounds 4 and 9 part as test ROM 70 does from itself (round 4 in the very same ticks as with 3 % less speed).
+- **V [FX71]** the speed: round 1 in play 29.1 pictures a second in both, round 2 22.1 in both.
+- **V [FX71]** the bytes that rounds 1 and 2 run: eleven places changed, each with its reason (tools/v9k/jy5/r12code.py MEANT).
+
+**Known differences, seen here and left** (rounds 1 and 2 are closed, and nobody has told of them):
+- In rounds 1 and 2 the gunmen's bullets, their flashes and their sparks pass behind RoboCop, not before him, and stand one dot up and left of the arcade's place.
+- In round 1 the boxes in which ED-209 is hit and touched are still the ones of the 80 % figure (`ed_box_hd`): up to a fifth smaller than its picture.
+
+**Rooms:** docs/ROM_BUDGET.md, "fx71".

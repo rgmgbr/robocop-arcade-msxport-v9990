@@ -15,6 +15,9 @@ HY_WIN:   equ 25               ; back; a leave within HY_WIN pictures of a retur
         error "msx/v9k/v9ovf.asm: its tables overlap the renderer's"
         endif
 ocls:     equ VARS9+57         ; the class of the objects being placed
+OC_FLASH: equ 4                ; (fx71) the class of the flash at ED-209's gun: out of the picture when a line is over 16, as a
+                               ; prop of a (c) scene; never drawn into layer A (ovf_draw's scenes ask for bits 0 and 1), nor
+                               ; one of the crowd's (msx/v9k/v9gate.asm g_satsub: 1)
 v9_ovobj: equ VARS9+59         ; word: objects drawn into layer A (all pictures)
 v9_ovcut: equ VARS9+61         ; word: objects left out ((c), or no room in the canvas)
 ovl_new:  equ VARS9+64         ; word: the list being built

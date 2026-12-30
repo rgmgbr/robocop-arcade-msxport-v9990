@@ -52,7 +52,7 @@ BODIES = list(range(0x1E, 0x48))                        # r_body 1Eh-47h
 ENEMY_TYPES = [0x01, 0x02, 0x05, 0x06, 0x08, 0x0E, 0x1D, 0x2B]   # stage 1's (Makefile enemies) and
                                                         # the field's; palette-15 pieces in +$13 10 or 12
 ED_TYPE, ED_PAL = 0x2C, 1
-ED_GUNS, ED_GUN_AT = 0x3AC0E, 0xBE06
+ED_GUNS, ED_GUN_AT, ED_FLASH = 0x3AC0E, 0xBE06, 0x3AC74
 EBULLETS = [(0x169, False, False), (0x169, True, False), (0x168, False, False), (0x168, True, False),
             (0x168, True, True), (0x168, False, True), (0x16A, False, False), (0x16A, False, True),
             (0x167, False, False)]                     # tools/msxsprites.py: eb_tab +1 = the kind
@@ -681,6 +681,15 @@ def main(argv):
             return [(c, p, fx, fy, x - wheel_dx + d, y, fl) for d in (-8 * t, 8 * t) for c, p, fx, fy, x, y, fl in one]
         return mxc06_cells(enemy_ents(prog, L32(L32(0x39716 + 4 * (typ - 0x0D)) + 4 * (f - 1)), face, 4), 0, 0)
 
+    # (fx71) the +$13s that map 1's own list ($DB28, 24 bytes a record: tools/spawnlist.py) gives each type. The street thug's
+    # ($2B) is 10 in every record, and only a record makes one (msx/cold_far.asm x_en_spawn: +$13 has no other writer on map 1):
+    # its pictures in palette 12 never show, so their numbers have palette 10's and their 30 cells are not stored. (The
+    # gunman's, $02, stay: a $01 in palette 12 that dies off the street falls as a $02 with its palette, o1_dies.)
+    list_pals, at = {}, 0xDB28
+    while struct.unpack_from(">H", prog, at + 2)[0] != 0xFFFF:
+        list_pals.setdefault(prog[at], set()).add(prog[at + 12])
+        at += 24
+    assert list_pals[0x2B] == {10} and list_pals[0x01] == {10, 12}, list_pals
     ety = {}
     en_tab = []
     for typ in ENEMY_TYPES:
@@ -690,6 +699,9 @@ def main(argv):
         # (K3m) the motorcycle's pieces are palettes 3 and 10, but obj_draw draws every piece in 15 during the flash
         base = len(en_tab)
         for pv, opal in enumerate((10, 12, 15) if own else (10,)):     # (K3f) 15: a hit's flash (+$2B)
+            if typ == 0x2B and opal == 12:
+                en_tab += en_tab[base:base + len(fs) * 6]
+                continue
             for f, at in enumerate(fs, 1):
                 for kind in range(3):
                     for face in (0, 1):
@@ -816,6 +828,17 @@ def main(argv):
             else:
                 cr_tab += struct.pack("<Hhh", 0xFFFF, 0, 0)
 
+    # (fx71) the flash at ED-209's gun ($BF52, which task_14 $74AC calls for its shells: list $3AC74 by the gun's frame and
+    # the picture, 0 in the shell's first tick and 1 in its third; palette 4; at the shell's first place, mirrored with the
+    # shell): the gun's frames 1-3 facing right, two pictures each, then facing left (k = (gun - 1) x 2 + the picture, + 6
+    # facing left, as tools/v9k/oc3/oc3_sprites.py's for round 8). The last records, keys and cells, and their ENTAB numbers
+    # (V9_EDMF) are free ones of ed_g's (below): nothing else moves
+    ed_fl = []
+    for k in range(12):
+        cs = mxc06_cells(enemy_ents(prog, L32(ED_FLASH + 4 * (k % 6)), False, 4), 0, 0)
+        ed_fl.append(P.record([(c, pl, fx ^ (k >= 6), fy, -14 - x if k >= 6 else x, y, fl)
+                               for c, pl, fx, fy, x, y, fl in cs][::-1]))
+
     # --- (K4b) the cells: each record's pictures re-cut to its pixels (tools/v9k/v9recut.py; V9K_RECUT=0: the arcade's
     # cells as they are), each new cell in one orientation with its bank (2 or 3); a piece's word: the cell id, bit 12
     # bank 3, 13 MXC06's flash, 14-15 its flips
@@ -874,10 +897,10 @@ def main(argv):
     robo_v = [v for v in robo_tab if v != 0xFFFF]
     order = (cr_recs + [en_tab[i] for i in range(eb_base, len(en_tab))] + [en_tab[i] for i in own_pv] + robo_v +
              [en_tab[i] for i in range(ed_base, eb_base)] + list(en_tab[:ed_base]) + body_tab +
-             [v for v in robo_g if v != 0xFFFF] + body_g + ed_g)            # (K3v) ED-209's flash's keys last
+             [v for v in robo_g if v != 0xFFFF] + body_g + ed_g + ed_fl)    # (K3v) ED-209's flash's keys last, (fx71) then its gun's
     names = ["crates"] * len(cr_recs) + ["bullets+shots"] * (len(en_tab) - eb_base) + ["enemies"] * len(own_pv) + ["RoboCop"] * len(robo_v) + \
         ["ED-209"] * (eb_base - ed_base) + ["enemies (other palette)"] * ed_base + ["bodies"] * len(body_tab) + \
-        ["his flash"] * (len(robo_v) + len(body_g)) + ["ED-209's flash"] * len(ed_g)
+        ["his flash"] * (len(robo_v) + len(body_g)) + ["ED-209's flash"] * len(ed_g) + ["the flash at ED-209's gun"] * len(ed_fl)
     for rid, nm in zip(order, names):
         r = recs[rid]
         for k in range(r[0]):
@@ -1294,6 +1317,10 @@ def main(argv):
     # record is the normal one + EDFL - ED_BASE (msx/v9k/v9r.asm obj_ed while ex_fl); their keys last
     lab["EDFL"] = len(en_tab)                                     # (K3v) ED-209's flash (ed_g)
     en_tab += ed_g
+    # (fx71) ed_g repeats the records from EB_BASE to SM_BASE, 18 numbers that nothing reads: the flash at its gun has them
+    lab["EDMF"] = lab["EDFL"] + eb_base - ed_base
+    assert len(ed_fl) == 12 <= sm_base - eb_base and en_tab[lab["EDMF"]] == en_tab[eb_base]
+    en_tab[lab["EDMF"]:lab["EDMF"] + 12] = ed_fl
     ent = b"".join(struct.pack("<H", v) for v in en_tab)          # the enemies' pictures: bank 1 on, whole banks
     assert len(ent) <= 2 * BANK, f"ENTAB {len(ent)} bytes"
     lab["ENTAB_B"] = 1

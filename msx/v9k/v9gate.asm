@@ -1164,8 +1164,8 @@ ged7:   inc l
         djnz ged3
         ret
 
-g_shsub:                        ; ED-209's shells in the last picture out of the count: the objects whose first entry is
-        ld a,(nobj)             ; among the bullets' (g_ebs to g_ebe), each its eb_tab block (OBJI), of type 5 now
+g_shsub:                        ; ED-209's shells in the last picture out of the count: the objects whose id (OBJI) is an
+        ld a,(nobj)             ; eb_tab block (its two pages hold no other object's), of type 5 now
         or a
         ret z
         cp OB_MAX+1
@@ -1187,12 +1187,9 @@ gsh1:   ld a,(nobj)
         ld e,(hl)
         inc hl
         ld d,(hl)               ; DE = its id
-        ld a,b
-        ld hl,g_ebs
-        cp (hl)
-        jr c,gsh_n
-        ld hl,g_ebe
-        cp (hl)
+        ld a,d                  ; (fx71: the shells come before RoboCop now, and his id's byte is a counter that may be 5)
+        sub eb_tab/256
+        cp 2
         jr nc,gsh_n
         ld a,(de)               ; its block's type: 5, ED-209's shell
         cp 5
@@ -1236,6 +1233,10 @@ gsh3:   ld a,(hl)
         pop bc
 gsh_n:  inc c
         jr gsh1
+        ds 6,0                  ; (fx71: what follows stays where it was)
+        if (eb_tab & 255) + EB_N*EB_LEN > 512
+        error "msx/v9k/v9gate.asm g_shsub: eb_tab is not in two pages"
+        endif
 
 ; --- tk_more on the V9990 (msx/frame.asm): NZ, the picture now, before a tick in which the gate may decide; Z otherwise
 v9g_more:

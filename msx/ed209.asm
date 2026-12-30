@@ -817,7 +817,8 @@ est_s:
 ; $4E), 3 none, 2 to 0 its growl ($43), the more often the weaker it is
 ; FUN_B772: its gun (not while it smokes): every 64 ticks it aims at RoboCop from (x, y - 80) and fires
 ; three shells 4 ticks apart (proj_spawn: type 5, speed 22, its aim's direction), from the gun's
-; muzzle ($BE06 by frame and $BE26 by gun frame, at 80 %: ed209_tab.inc's ed_gun_at and ed_muzzle)
+; muzzle ($BE06 by frame and $BE26 by gun frame, at 80 %; (fx71) V9K: the arcade's own, as it is drawn there:
+; ed209_tab.inc's ed_gun_at and ed_muzzle)
 ed_gun_tick:
         ld a,(ex_hp)
         or a

@@ -21,7 +21,8 @@ as bytes). A cell's y is page 2's line (512-767) or 1024 + the free page's line.
 
 Writes <out>/ed209.bin (the two facings' cells, right then left, each set from a 1 KiB step: the
 ROM's blob ED), ed209.inc (ED_* equates), ed209_tab.inc (the cells' tables, the gun's and smoke's
-places, the muzzle, the boxes), ed209.npz (for tools/checkframe.py) and ed209.png.
+places, the muzzle, the boxes; the gun's place and the muzzle at the arcade's own size in the V9990
+edition, which draws ED-209 so), ed209.npz (for tools/checkframe.py) and ed209.png.
 
 usage: msxed209.py <set .zip> <maincpu.bin> <pal.bin> <palx.bin> <stage .pal> <out dir>
 """
@@ -209,12 +210,16 @@ def main(argv: list[str]) -> int:
     for fi, s in enumerate(sets):
         offs = np.cumsum([0] + [len(cell_bytes(s[k][0])) for k in range(14)]) + fi * pad
         rows.append("        dw " + ",".join(str(int(v)) for v in offs))
-    rows += ["ed_gun_at:  ; by body frame 1-8: the gun's place from the anchor (dx facing right, dy)"]
-    rows += [f"        db {gx},{gy}" for gx, gy in gun_at]
+    # (fx71) the V9990 edition draws ED-209 at the arcade's own size (tools/v9k/mkv9game.py), so its shells leave the
+    # arcade's own places there; at 80 % they left 9 to 19 px off its gun's muzzle
+    rows += ["ed_gun_at:  ; by body frame 1-8: the gun's place from the anchor (dx facing right, dy)", "        if V9K"]
+    rows += [f"        db {W(GUN_AT + 4 * f)},{W(GUN_AT + 4 * f + 2)}" for f in range(8)] + ["        else"]
+    rows += [f"        db {gx},{gy}" for gx, gy in gun_at] + ["        endif"]
     rows += ["ed_smoke_dy:  ; by body frame 1-8: the smoke's place, y from the anchor's"]
     rows += ["        db " + ",".join(str(v) for v in smoke_dy)]
-    rows += ["ed_muzzle:  ; by gun frame 1-3: the muzzle from the gun's place (dx facing right, dy)"]
-    rows += [f"        db {mx},{my}" for mx, my in muzzle]
+    rows += ["ed_muzzle:  ; by gun frame 1-3: the muzzle from the gun's place (dx facing right, dy)", "        if V9K"]
+    rows += [f"        db {W(MUZZLE + 4 * k)},{W(MUZZLE + 4 * k + 2)}" for k in range(3)] + ["        else"]
+    rows += [f"        db {mx},{my}" for mx, my in muzzle] + ["        endif"]
     rows += ["ed_box_hd:  ; its hits ($D71A, frame 1's; 2/6 and 3/4/7/8 higher, ed_bobs): dx, dy, half w, h, 2 spare"]
     rows += [f"        db {dx},{dy},{w},{h},0,0" for dx, dy, w, h in hits]
     rows += ["ed_bobs:  ; by body frame 1-8: its boxes' dy from frame 1's"]

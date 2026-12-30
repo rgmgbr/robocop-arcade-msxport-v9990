@@ -1,7 +1,7 @@
 ; msx/bullets.asm (included by msx/game.asm): the enemies' bullets.
 
 ; --- the enemies' bullets ($FF983C's projectiles): made by FUN_6FB2, moved by task_17, drawn by
-; task_14 behind RoboCop; their hits on him are the HuC6280's (docs/ARCADE_ANALYSIS.md)
+; task_14, after RoboCop in its list: over him; their hits on him are the HuC6280's (docs/ARCADE_ANALYSIS.md)
 eb_fire:                        ; A = the direction (0-15), C = the type, HL = x, DE = y: a bullet when
         push af                 ; its muzzle is in the camera's view (x and y within 256 of it), he is
         ld a,(r_state)          ; in play ($FF8FB9 bit 0: not while he dies, inferred) and one is free
@@ -163,9 +163,9 @@ ebu1:
         jp ebu9
 ebu2:                           ; (SPD6: the move through HL and DE, 282 T-states against IX's 422)
         if V9K
-        ld a,(ix+13)            ; (K3n) the ticks it has moved, to 2: its muzzle flash's (msx/v9k/v9r.asm obu_flash;
-        cp 2                    ; +13 is the V9958's sprite plane's, unused in this edition)
-        jr nc,ebu2v
+        ld a,(ix+13)            ; (K3n) the ticks it has moved, to 3: its muzzle flash's (msx/v9k/v9r.asm obu_flash;
+        cp 3                    ; +13 is the V9958's sprite plane's, unused in this edition); (fx71) to 2 until test ROM
+        jr nc,ebu2v             ; 70: ED-209's gun flashes in its shell's third tick again (msx/v9k/v9draw.asm de_shl)
         inc (ix+13)
 ebu2v:
         endif

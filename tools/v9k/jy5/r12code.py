@@ -125,6 +125,20 @@ MEANT = [
     ("far10", "f12go", 7, "f12go", 8, "msx/far10.asm: the number of FAR12's bank, FAR18's"),
     ("far10", "x_st3_10", 1, "x_st3_10", 2, "msx/far10.asm: the same number"),
     ("far18", "j_mk_xy18", 1, "j_mk_xy18", 6, "msx/far18.asm: the list's two entries in the other order"),
+    # fx71 (2026-12-30), a player's two reports on test ROM 70: ED-209's shells and the flash at his gun (round 1), RoboCop's double shot (round 2); docs/V9990_PLAN.md, FX71. Both rounds whole
+    # beside test ROM 70, tick by tick: in play round 1 is the same in every tick until ED-209's first shell; where the two part before it (round 1 without a shot, round 2), test ROM 70 parts
+    # from itself in the same way when its processor is one per cent slower (what the crowd's gate sees at a picture's time), and so do rounds 4 and 9; rounds 5, 7 and 8 do not part
+    ("code", "ebu2", 4, "ebu2", 5, "msx/bullets.asm: a bullet's age counted to 3, not to 2 (the flash's third tick)"),
+    ("far", "ed_gun_at", 0, "ed_smoke_dy", 0, "tools/msxed209.py: ED-209's gun by his frame, the arcade's own places ($BE06), not 80 % of them"),
+    ("far", "ed_muzzle", 0, "ed_box_hd", 0, "tools/msxed209.py: his gun's muzzle by its frame, the arcade's ($BE26)"),
+    ("far24", "gsh1", 23, "v9g_more", 0, "msx/v9k/v9gate.asm g_shsub: ED-209's shells in the crowd's count known by their id, wherever they stand in the table"),
+    ("far30", "v9b_rclr", 14, "v9b_rclr", 15, "msx/v9k/v9hud.asm, once a round's set-up: the number of the pictures' cells (V9_NKEY)"),
+    ("far31", "v9_pic", 70, "v9_pic", 72, "msx/v9k/v9r.asm: obj_robs for obj_robo: from the boss on, the shells and the flash before RoboCop"),
+    ("far31", "obj_bullets", 0, "obu_flash", 0, "msx/v9k/v9r.asm: no shell among the other bullets, and obj_robs behind them"),
+    ("far31", "osh4", 13, "osh2", 0, "msx/v9k/v9r.asm obj_shots: the double shot's codes draw nothing here (ds_w2 draws the whole shot)"),
+    ("far33", "d3_stub", 0, "vtn_rom", 62, "msx/v9k/v9rjt.inc, v9draw.asm: one entry more (d3_shell), so what stands behind the list three bytes on; de_shl"),
+    ("far33", "vs1a", 25, "vs1a", 27, "msx/v9k/v9van.asm: vs1r's place, on by de_shl"),
+    ("far33", "vs2", 1, "vs2", 3, "msx/v9k/v9van.asm: vs2c's place, likewise"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

@@ -38,6 +38,7 @@ d3_ed:      equ FAR_AT+6        ; ED-209's pieces (obj_ed past its test)
 d3_boom:    equ FAR_AT+9        ; the crates' explosion (obj_boom past its tests)
 d3_spark:   equ FAR_AT+12       ; his punch's spark (obj_spark past its test)
 d3_flash:   equ FAR_AT+15       ; a bullet's muzzle flash (obu_flash past its tests; IX the bullet)
+d3_shell:   equ FAR_AT+18       ; (fx71) the shells, eb_tab's type 5, with the flash at ED-209's gun (obj_robs)
 ; FAR30's entries for page 0's set-up (msx/v9k/v9boot.asm's jump table: M1C's free places)
 s0_init:    equ FAR_AT+18       ; v9_init
 s0_round:   equ FAR_AT+21       ; v9_round

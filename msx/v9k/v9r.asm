@@ -684,7 +684,7 @@ mp_skc:                          ; (m2k2) a map's site: v9_mapset writes its ope
         ld (ocls),a
         call obj_shots
         call obj_spark          ; (K3k)
-        call obj_robo
+        call obj_robs           ; (fx71) the shells, then RoboCop
         ld a,(nsat)             ; (K4g) the bullets' entries and ED-209's, marked for the crowd gate (msx/v9k/v9gate.asm g_ed)
         ld (g_ebs),a
         call obj_bullets
@@ -1739,28 +1739,28 @@ obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over 
 
 obj_bullets:                    ; the enemies' bullets (eb_tab: type, direction, x, y; task_14 $73A2): one cell each,
         ld ix,eb_tab            ; centred. (K3k) The picture by the direction +1 (0-15: proj_dirs' picture and flips,
-        ld b,EB_N               ; mkv9game's V9_EBD_BASE: types 0-2, then type 5, ED-209's shells), the spark $167
-obu1:   push bc                 ; while +12 counts (task_14's +$1F, not for type 6), the grenade's frames by +1 16-19
-        ld a,(ix+0)
+        ld b,EB_N               ; mkv9game's V9_EBD_BASE: types 0-2), the spark $167 while +12 counts (task_14's +$1F,
+obu1:   push bc                 ; not for type 6), the grenade's frames by +1 16-19. (fx71) Not type 5, ED-209's shells
+        ld a,(ix+0)             ; and the van's: obj_robs
         or a
         jr z,obu2
-        ld c,a
+        cp 5
+        jr z,obu2
+        cp 6
+        jr z,obu4
         ld hl,V9_EB_BASE+8      ; the spark
         ld a,(ix+12)
         or a
-        jr z,obu4
-        ld a,c
-        cp 6
         jr nz,obu3
 obu4:   ld a,(ix+1)
-        cp 16
-        jr c,obu5
-        sub 16                  ; the grenade's frames 1-4 (msx/thrower.asm grt_frame)
-        cp 4
-        jr nc,obu2
         ld l,a
         ld h,0
-        ld de,V9_GR_BASE
+        ld de,V9_EBD_BASE
+        cp 16
+        jr c,obu5
+        cp 20                   ; the grenade's frames 1-4 (msx/thrower.asm grt_frame)
+        jr nc,obu2
+        ld de,V9_GR_BASE-16
         add hl,de
         push hl                 ; (K3w) the grenade at its object's place, the bullet's y + 7 (msx/thrower.asm gr_spawn): its
         ld l,(ix+6)             ; records are the arcade's $1E pictures from that place (tools/v9k/mkv9game.py gr_base); it
@@ -1769,15 +1769,7 @@ obu4:   ld a,(ix+1)
         add hl,de
         ex de,hl
         jr obu3g
-obu5:   ld l,a
-        ld h,0
-        ld de,V9_EBD_BASE
-        add hl,de
-        ld a,c
-        cp 5
-        jr nz,obu3
-        ld de,16
-        add hl,de
+obu5:   add hl,de
 obu3:   push hl
         ld e,(ix+6)
         ld d,(ix+7)
@@ -1792,10 +1784,16 @@ obu2:   ld de,EB_LEN
         pop bc
         djnz obu1
         ret
+obj_robs:                       ; (fx71) the shells of ED-209 and of round 2's van, with the flash at ED-209's gun
+        ld a,(ED_PH)            ; (msx/v9k/v9draw.asm), then RoboCop: in front of him, as in the arcade's list (MAME: all
+        or a                    ; the 7,532 shells of map 1's recording and the 77 of map 2's). The other bullets, which it
+        ld l,d3_shell & 0FFh    ; has over him too, stay behind him on maps 1 and 2 (closed: docs/V9990_PLAN.md, FX71).
+        call nz,d3_go           ; Nobody fires a shell before the boss: until then a picture takes the time that it took.
+        jp obj_robo             ; (Not a byte more: obu_flash stays where it was, rounds 4 to 9 put their own code up to it)
 
 obu_flash:                      ; (K3n) a bullet's muzzle flash (task_14's second FUN_74BA while +$1E: $389CE by type and
         ld a,(ix+0)             ; picture, palette 4, centred on the first place +$18/+$1A, flipped in X as the bullet):
-        dec a                   ; types 1-2 here (the gunmen's; not ED-209's shells, type 5, nor 6), on its first two
+        dec a                   ; types 1-2 here (the gunmen's; ED-209's, type 5: d3_shell; not 6), on its first two
         cp 2                    ; ticks (+13: the ticks it has moved, msx/bullets.asm), not as a spark (+12). The first
         ret nc                  ; place: its place less a step for each move and the one of its first tick (eb_step).
         ld a,(ix+12)            ; MAME: types 1-2's flash two ticks at the muzzle (K3n, map 1's 9,000 ticks)
@@ -1818,7 +1816,7 @@ obj_spark:                      ; (K3k) his punch's spark (player_spark $19260: 
 d3_go:  ld h,d3_stub >> 8       ; (m2a) L = the low byte of a FAR33 entry (msx/v9k/v9rjt.inc d3_*, one 256-byte page)
         ld a,FAR33_BANK
         jp fx_far
-        if ((d3_flash >> 8) != (d3_stub >> 8)) | ((d3_canvas >> 8) != (d3_stub >> 8))
+        if ((d3_flash >> 8) != (d3_stub >> 8)) | ((d3_canvas >> 8) != (d3_stub >> 8)) | ((d3_shell >> 8) != (d3_stub >> 8))
         error "msx/v9k/v9r.asm: d3_go takes FAR33's entries in one 256-byte page (msx/v9k/v9rjt.inc)"
         endif
 
@@ -2099,14 +2097,14 @@ osh4:   ld a,(ix+0)             ; its picture by the code (shot_kind3, as rs_sho
         ld hl,shot_kind3
         add hl,de
         ld a,(hl)
-        cp 5
-        jr nc,osh2
         ld l,a
         ld h,0
         ld de,V9_SH_BASE
         add hl,de
         ld a,(ix+0)             ; (K3k) weapon 1's shots (codes 16-31: 16 + direction) in their own pictures
         sub 16                  ; ($150-$154, shot_frames $1583E[1])
+        cp 0F8h                 ; (fx71) weapon 2's (codes 8-15): none here, msx/v9k/v9draw.asm ds_w2 draws the whole
+        jr nc,osh2              ; shot. Its kinds are weapon 0's since F5's b4b, so weapon 0's bolt stood on it too
         cp 16
         jr nc,osh3
         ld l,a

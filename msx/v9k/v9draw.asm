@@ -6,6 +6,7 @@
 ; - ED-209's pieces (obj_ed past its ED_PH test), the crates' explosion (obj_boom past its tests), his punch's spark
 ;   (obj_spark past its pk_vis test), a bullet's muzzle flash (obu_flash past its tests): each draws only while it
 ;   shows, at fx_far's 184 T a picture then.
+; (fx71) and the shells of ED-209 and of round 2's van (type 5), with the flash at ED-209's gun.
 
         include "main_labels.inc"
         include "v9k.inc"
@@ -20,7 +21,8 @@ de_tab: jp de_go                ; FAR_AT+6: ED-209's pieces
         jp db_go                ; FAR_AT+9: the crates' explosion
         jp ds_go                ; FAR_AT+12: his punch's spark
         jp df_go                ; FAR_AT+15: a bullet's muzzle flash (IX the bullet)
-        if ($ != d3_flash+3) | (dc_tab != d3_canvas) | (de_tab != d3_ed)
+        jp de_shl               ; FAR_AT+18: (fx71) the shells, with the flash at ED-209's gun
+        if ($ != d3_shell+3) | (d3_shell != d3_flash+3) | (dc_tab != d3_canvas) | (de_tab != d3_ed)
         error "msx/v9k/v9draw.asm: its jump table off msx/v9k/v9rjt.inc"
         endif
 d3_none:
@@ -638,9 +640,15 @@ osk1:   call r0_anchor
         ld hl,V9_EB_BASE+8
         jp r0_entrec
 
-; --- a bullet's muzzle flash (msx/v9k/v9r.asm obu_flash, page 0 tests it; IX the bullet): A its +13 again
-df_go:  ld a,(ix+13)
-        inc a
+; --- a bullet's muzzle flash (msx/v9k/v9r.asm obu_flash, page 0 tests it; IX the bullet)
+df_go:  call df_at
+        ld l,(ix+1)
+        ld h,0
+        ld de,V9_EBF_BASE
+        add hl,de
+        jp r0_entrec
+df_at:  ld a,(ix+13)            ; the first place of the bullet IX, where its flash stays: its place less a step for each
+        inc a                   ; tick that it has moved, +13, and for the one of its first (msx/bullets.asm eb_fire)
         ld b,a                  ; the steps back
         push bc
         ld a,(ix+9)
@@ -681,12 +689,82 @@ obf2:   ld a,d
         djnz obf2
         ex de,hl
         pop hl
-        call r0_anchor
-        ld l,(ix+1)
-        ld h,0
-        ld de,V9_EBF_BASE
+        jp r0_anchor
+
+; --- (fx71) the shells, eb_tab's type 5: ED-209's and round 2's van's (msx/v9k/v9r.asm obj_robs, before RoboCop). ED-209's
+; gun flashes at the shell's first place in the shell's first tick (the first picture) and in its third (the second), not
+; between them (the arcade's $BF52, which task_14 $74AC calls for these shells: list $3AC74 by the gun's frame); a shell
+; that strikes in one of those ticks keeps the flash while its spark shows. The flash comes before its shell, in front of
+; it, as in the arcade. Until test ROM 70 round 1 had none; round 8's: msx/v9k/v9boss8.asm b8_fl. The shell and its spark
+; stand at the arcade's place, 7 left of theirs and 7 above it (the records of maps 1 and 2: 8 and 8). The flash is of a
+; class of its own: where it would be a line's 17th sprite (2 pictures in 6,300 of the fight), it alone is left out
+; (msx/v9k/v9ovf.asm ovf_pick), and no piece of a character is.
+de_shl: push ix                 ; (RoboCop's mark keeps the IX that he had: msx/v9k/v9ovf.asm om_mark, v9gate.asm g2_shs)
+        ld hl,eb_tab
+        ld de,EB_LEN
+        ld bc,EB_N*256+5
+esh1:   ld a,(hl)
+        cp c
+        call z,esh_1
         add hl,de
-        jp r0_entrec
+        djnz esh1
+        pop ix
+        ret
+esh_1:  push bc
+        push de
+        push hl
+        push hl
+        pop ix
+esh_x:  ld a,(st_map)           ; IX = a shell. (The van's own flash: msx/v9k/v9van.asm)
+        dec a
+        jr nz,esh4
+        ld a,(ix+13)            ; the ticks it has moved after its first
+        or a
+        jr z,esh2
+        sub 2
+        jr nz,esh4
+        inc a
+esh2:   push af                 ; the picture, 0 or 1
+        call df_at
+        ld a,(ix+1)             ; the gun by the shell's direction: 1, 2, 3 facing right; 7, 6, 5 facing left
+        dec a
+        cp 3
+        jr c,esh3
+        neg
+        add a,9
+esh3:   add a,a
+        ld l,a
+        pop af
+        add a,l
+        ld l,a
+        ld h,0
+        ld de,V9_EDMF
+        add hl,de
+        ld a,OC_FLASH
+        ld (ocls),a
+        call r0_entrec
+        xor a
+        ld (ocls),a
+esh4:   ld l,(ix+3)             ; the shell by its direction, or its spark while +12 counts
+        ld h,(ix+4)
+        inc hl
+        ld e,(ix+6)
+        ld d,(ix+7)
+        inc de
+        call r0_anchor
+        ld hl,V9_EB_BASE+8
+        ld a,(ix+12)
+        or a
+        jr nz,esh5
+        ld l,(ix+1)
+        ld h,a
+        ld de,V9_EBD_BASE+16
+        add hl,de
+esh5:   call r0_entrec
+        pop hl
+        pop de
+        pop bc
+        ret
 
 dx_entxy:                       ; (m2a) msx/v9k/v9ovf.asm ent_xy's copy (keep them the same): IX -> an entry: HL = its
         ld l,(ix+2)             ; world x (camxw + x), A = its y + 20

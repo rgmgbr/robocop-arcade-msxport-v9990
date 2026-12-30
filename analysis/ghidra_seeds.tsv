@@ -334,9 +334,11 @@
 0xbb22	function	v25_act1
 0xbb84	function	v25_attack
 0xbe06	label	ed209_gun_at
+0xbe26	label	ed209_muzzle
 0xbe38	function	v25_act2
 0xbea0	function	draw_2c
 0xbf40	label	ed209_smoke_dy
+0xbf52	label	ed209_gun_flash
 0xbf90	function	robot_stride5
 0xbfd2	function	obj_2a
 0xbff0	function	v2a_act0
@@ -630,3 +632,4 @@
 0x39996	label	van_smoke_frames
 0x3a0fc	label	press_gantry
 0x3a3ba	label	hostage_bubble
+0x3ac74	label	ed209_flash_frames

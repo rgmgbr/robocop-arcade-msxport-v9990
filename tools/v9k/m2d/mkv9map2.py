@@ -333,6 +333,46 @@ def main(argv):
                 out += struct.pack("<Hbb", key_at[k] | (0x2000 if fl else 0) | {1: 0x4000, 2: 0, 3: 0x1000}[b2], ox, oy)
             vrec[name].append(len(recs2))
             recs2.append(bytes(out))
+    # (fx71) weapon 2's shot, the double one, whole in every direction (tools/v9k/fx71/fx71_w2.py): m2f's eight records (the
+    # slopes' three directions share one) hold its first cell alone. In their places, and the new cells first in the places
+    # of the old ones that nothing shows any more: every other record and cell stays
+    sys.path.insert(0, str(ROOT / "tools" / "v9k" / "fx71"))
+    import fx71_w2 as X71  # noqa: E402
+    w2_at = [e[6] for e in index2 if e[0] == "weapon 2's shot"]
+    assert len(w2_at) == 16 and len(set(w2_at)) == 8 and [w2_at[d] for d in X71.SAME] == w2_at, w2_at
+    w2_recs = X71.records(ROOT, z["penmap"].astype(np.int64), z["bank_of"])
+    w2_cells = lambda rs: {stk2[w & 0xFFF] >> 2 for r in rs for w, ox, oy in pieces(r)}  # noqa: E731
+    w2_keep = w2_cells(r for i, r in enumerate(recs2) if i not in w2_at) | \
+        {h[0] for r in w2_recs for px, *_ in r for h in (by_px.get(px.tobytes()) or own_px.get(px.tobytes()),) if h}
+    w2_free = sorted(c for c in w2_cells(recs2[i] for i in w2_at) - w2_keep if c >= OWN0)
+    w2_new, w2_over = 0, len(w2_free)
+    for k in [k for k, v in own_px.items() if v[0] in w2_free]:
+        del own_px[k]
+    for d, rec_ in enumerate(w2_recs):
+        if X71.SAME[d] != d:
+            continue
+        out = bytearray([len(rec_)])
+        for px, b2, fl, ox, oy in rec_:
+            hit = by_px.get(px.tobytes()) or own_px.get(px.tobytes())
+            if hit is None:
+                w2_new += 1
+                if w2_free:
+                    c = w2_free.pop(0)
+                    own[c - OWN0] = pack(px)
+                else:
+                    c = OWN0 + len(own)
+                    own.append(pack(px))
+                for f in range(4):
+                    own_px.setdefault(flip(px, f).tobytes(), (c, f))
+                hit = (c, 0)
+            k = 4 * hit[0] + hit[1]
+            if k not in key_at:
+                key_at[k] = len(stk2)
+                stk2.append(k)
+                x_keys += 1
+            assert len(stk2) <= 0x1000
+            out += struct.pack("<Hbb", key_at[k] | (0x2000 if fl else 0) | {1: 0x4000, 2: 0, 3: 0x1000}[b2], ox, oy)
+        recs2[w2_at[d]] = bytes(out)
     car_runs = []                                   # the swapped entries as runs of consecutive entries (SW_CAR)
     for e in sorted(int(v) for v in car["swapped"]):
         c = [int(v) for v in car["bank3"][e]]
@@ -502,7 +542,7 @@ def main(argv):
         + f"M2_EXPL:  equ {ety[0x0E][0]}           ; the explosion $0E's records (frame f, kind 0, facing 0: + (f - 1) x 6)\n")
     assert all(ent2[expl + i] == 0xFFFF for i in range(36)), "(m2i) obj_boom's records must stay empty on map 2"
     w2 = groups.get(("weapon 2's shot", 0x101), [])
-    w2_base = alloc(len(w2))                        # (open, m2h: no renderer code reads it yet)
+    w2_base = alloc(len(w2))                        # (FAR33's ds_w2 reads the even ones, twice his aim)
     ent2[w2_base:w2_base + len(w2)] = w2
     # (m2i2) the solids by their type (m2f's "solids" group: 16 numbers, solid types 0-15), the HELP bubble, the ITEM
     # marker by its step k (0-4): FAR33's d3_scl2 draws them (m2i.inc's M2_SOL, M2_HELP, M2_MARK, M2_W2, M2_T11)
@@ -695,6 +735,7 @@ def main(argv):
           f"ENTAB {len(ent2)}, RoboCop missing {missing}, same pieces as map 1's {same}, T10 skipped {skipped}; "
           f"(m2k) EBD/EBF {len(eb_recs)} entries, {len(eb_rec2)} records, {eb_new} new cells, banks {eb_fig}; "
           f"T10 filled {filled}; RM1 {rm1}; runs {sw_at - sw0} B; (m2i3) the car: records {car_rec}, {car_new} new cells; "
+          f"(fx71) weapon 2's shot: records {sorted(set(w2_at))}, {w2_new} new cells, {w2_over} in old ones' places; "
           f"(m2pf3) the store's swaps {swaps}")
     return 0
 

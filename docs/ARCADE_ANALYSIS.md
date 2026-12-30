@@ -652,7 +652,9 @@ record whenever the inputs, state or frames shown change).
     their age: fireballs palette 4 that grow from a 12 px comet to a 48 x 48 ball. (Contradicted on
     2026-11-12, inferred: `task_14` indexes $3893E by the type, 0-based, which gives $38992 for type 5:
     cells $6A5-$6A8, single 16 x 16 thin red streaks with no age level, as map 7's turrets' type-5
-    shells look in MAME; $3897A serves types 3, 4 and 8. To recheck on an ED-209 capture.)
+    shells look in MAME; $3897A serves types 3, 4 and 8. Verified on 2026-12-30, MAME's recording
+    of round 1's fight: $6A8, $6A6 and $6A7 by the gun's frame, palette 4, and the flash at the gun's
+    muzzle with each: "The projectiles" below.)
   - Drawn by `draw_2c` ($BEA0): the body from the $38194 frame set (frames 1-8, 96-112 x 106-112 px,
     20-23 cells of palette 1); the gun ($3AC0E by +$38: 64 x 32, 48 x 48, 32 x 64) at (+$3C, +$3E)
     while +$42 is 0; the smoke ($3BB9E by +$43: four 63 x 48 frames of palette 4) at (x, y +
@@ -2275,6 +2277,23 @@ exactly 0 ($03, $04) both knocks him back and bounces.
 
 **An explosion** ($0E) shows 11 ticks (frame 1 one tick, 2-6 two each; 10 when its slot is ahead of
 its maker's), palette 4, list 4 (the front), sound $25.
+
+### The projectiles: their cells' places, the flash at ED-209's gun, their order in the list (fx71, 2026-12-30)
+
+- **V (REA `ed209_gun_flash` $BF52): the flash at ED-209's gun.** `task_14` ends each projectile whose first word is $0502 (type 5 with +$01 = 2: ED-209's shells) by a call of $BF52, after its
+  picture or its spark ($74A6). While +$25 is set and +$24 is under 2 it draws the record $3AC74[(+$26 - 1) x 2 + (+$24)], palette 4, at the shell's first place (+$18, +$1A), mirrored as the shell:
+  +$26 is the gun's frame (1 across, 2 the slope, 3 down), +$24 the picture (0: four or five cells, 1: one to three). The other projectiles' flash is $389CE's, one cell, while +$1E counts.
+- **V (MAME, round 1, 9,000 ticks, 349 shells): the first picture is there in the first tick of every shell, none in the second, the second picture in the third.** One shell struck him in its first
+  tick: the flash stayed, in its first picture, for the four ticks of the spark.
+- **V (the same 349): a shell's first place** from ED-209's is $BE06 by his frame and $BE26 by the gun's, to the dot. In his frame 1: 53, 44 and 29 before him, 69, 52 and 36 above his feet, for the gun
+  across, on the slope and down.
+- **V (MAME, rounds 1 and 2): where the cells stand.** An enemy's projectile, its spark and its flash have their cell from (-7, -7) of their place (5,561 bullets, 1,289 shells, 1,653 sparks and 1,733
+  flashes that stood alone; six sparks between two projectiles left out). RoboCop's shots have theirs from (-8, -8): weapon 0 (209), weapon 1 (202) and weapon 2 (below).
+- **V (MAME, rounds 1 and 2): their order in the list.** The gunmen's bullets (25,310), ED-209's and the van's shells (7,609), their flashes and sparks come after RoboCop's cells: they are in front of him.
+  A grenade ($1E, an object) comes before him: behind him. The flash at ED-209's gun comes after its own shell: in front of it.
+- **V (REA $1583E; MAME, round 2, a run with weapon 2 in his hand): weapon 2's shot**, the double one that goes through the enemies (`shot_frames`[2], one record in every frame of its flight): two halves of
+  16 x 16 one after the other up, down and across; on every slope two entries of 16 x 32 side by side, of which 23 x 24 dots are drawn. Up, both slopes up and across, in 190 ticks: the list's cells and no
+  other, from (-8, -8). Three directions share each slope's picture.
 
 ### Not measured yet
 
