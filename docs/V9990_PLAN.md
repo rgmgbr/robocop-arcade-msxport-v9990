@@ -13679,3 +13679,5 @@ byte for byte what a second clone builds. The user's answer on test ROM 70 had b
 - The countdown of the phrase is by the row behind $4F's, which is 186 samples longer: its slot stays on its last, silent byte for one blank more.
 
 **Rooms:** docs/ROM_BUDGET.md, "fx72".
+
+**Tools:** tools/v9k/fx72: mkshell.py (the row and the phrase, by the rule), fx72_omsx.tcl (the fights recorded in openMSX), shellear.py (the shells in the recordings), speed.py (the fights' speed).
