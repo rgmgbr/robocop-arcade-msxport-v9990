@@ -139,6 +139,13 @@ MEANT = [
     ("far33", "d3_stub", 0, "vtn_rom", 62, "msx/v9k/v9rjt.inc, v9draw.asm: one entry more (d3_shell), so what stands behind the list three bytes on; de_shl"),
     ("far33", "vs1a", 25, "vs1a", 27, "msx/v9k/v9van.asm: vs1r's place, on by de_shl"),
     ("far33", "vs2", 1, "vs2", 3, "msx/v9k/v9van.asm: vs2c's place, likewise"),
+    # fx73 (2026-12-31), the user's order: where round 1's ED-209 is hit and what its body does to RoboCop, by the arcade's own boxes and rules; docs/V9990_PLAN.md, FX73. All of it runs in
+    # ED-209's fight alone (msx/ed209.asm ed_fight): both rounds are the same as test ROM 72's in every tick up to it. No label of the bank has moved but the two inside these places
+    ("far", "ehs1", 8, "ehs1", 14, "msx/ed209.asm ed_hits: every box of each of his shots (ed_shot_m), not the first one"),
+    ("far", "ed_shot_a", 5, "esa_b", 0, "msx/ed209.asm: a shot's list alone, for ed_shot_m"),
+    ("far", "ed_touch", 0, "ed_clear", 0, "msx/ed209.asm: a beaten one is harmless; his fist; its touch by its frame"),
+    ("far", "ed_want", 1, "ed_nbox", 0, "msx/ed209.asm, the room of the V9958's picture, never run here until now: ed_touch's end, his fist, weapon 1's boxes"),
+    ("far", "ed_box_hd", 0, "ed_touch_boxes", 8, "tools/msxed209.py: the arcade's own boxes ($D71A, $D176 to $D1EC), not 80 % of them"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

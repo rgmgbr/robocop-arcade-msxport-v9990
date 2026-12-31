@@ -13625,7 +13625,7 @@ enemies (weapon 2), is deformed when he aims up to the left. The rest "seems per
 
 **Known differences, seen here and left** (rounds 1 and 2 are closed, and nobody has told of them):
 - In rounds 1 and 2 the gunmen's bullets, their flashes and their sparks pass behind RoboCop, not before him, and stand one dot up and left of the arcade's place.
-- In round 1 the boxes in which ED-209 is hit and touched are still the ones of the 80 % figure (`ed_box_hd`): up to a fifth smaller than its picture.
+- In round 1 the boxes in which ED-209 is hit and touched are still the ones of the 80 % figure (`ed_box_hd`): up to a fifth smaller than its picture. (Mended in FX73.)
 
 **Rooms:** docs/ROM_BUDGET.md, "fx71".
 
@@ -13694,3 +13694,41 @@ byte for byte what a second clone builds. The user's answer on test ROM 71 had b
 - nobody at the keys for 100 s from the power-on, both machines, under the real chip's rules of tools/v9k/hv1/chip.tcl: the front's pictures are test ROM 71's, frame by frame (memory, palette, registers) from the title's first load on.
 
 **What is not proven:** no real machine has run test ROMs 57 to 72. The user's own test of 72 is open. Release candidate 1 on GitHub is still test ROM 70, without the mends of 71 and 72.
+
+## FX73 (2026-12-31): round 1's ED-209 is hit, touches and is punched by the arcade's own boxes, and a beaten one is harmless; for test ROM 73
+
+**The order.** The report on test ROM 72 had told the user that the area in which round 1's ED-209 is hit and touches RoboCop was still 80 % of the arcade's, and asked whether to correct it: "1 sim". And
+whether to publish 72 as release candidate 2: "2 nao, somente depois da correção". So test ROM 73 is the one that becomes release candidate 2.
+
+**What was wrong** (all of it from the MSX2 edition, which draws ED-209 at 80 %; this edition draws it whole since K3f):
+- **Where his shots hit it** was four fifths of the arcade's area and lay up to 17 pixels lower; of a shot of two boxes only the first was tried; and the three-way gun's shots had the pistol's box, smaller than their own.
+- **Its touch** was four fifths of the arcade's and the same in every frame, that of its first pose.
+- **His fist** never reached it. The arcade's reaches it in a jump.
+- **Beaten**, smoking and on its way out, it still hurt him and knocked him back. The arcade's goes through him.
+
+**The arcade's rules** (REA: obj_step3 $4A40, obj_step4 $54F2, obj_step5 $560E, obj_2c $B606; docs/ARCADE_ANALYSIS.md, "ED-209"), checked by a model of them against eight fights recorded for it in MAME (three by
+chance, one shot down, two in which it smokes for two seconds, two that he loses: tools/v9k/fx73/edhits.lua): 17,639 ticks with 238 shots that hit, 114 punches and 260 touches, every one of them the model's, and none more.
+
+**What it is now** (rounds 8 and 9 had it already: msx/boss6l.asm):
+- the boxes by frame (tools/msxed209.py reads them from the program; the MSX2 text keeps its 80 %), every box of each shot, the three-way gun's own;
+- his fist in a jump: his attack beside it is a punch, once a punch 4 of its 22, the spark, the sound $0B;
+- a beaten one does nothing to him and takes nothing.
+- **The room:** ed_touch's 80 bytes and the dead room of the V9958's picture behind ed_want (197 bytes, 30 left): no label of FAR moves (docs/ROM_BUDGET.md, "fx73").
+
+**Verified (V):**
+- **MAME's eight recordings through the port's own code** (tools/v9k/fx73/edfight.py `port`: msx/ed209.asm in the small machine, held at ed_hits with each tick's own places): 17,639 ticks as MAME: ED-209's
+  energy, the pause after a touch, the punch's mark, which shots are spent, whether his attack is a punch, and the touch.
+- **60,000 moments by chance** about it (its eight frames, both sides, his states and aims, both kinds of shot) against the rules, with his loss, his knock-back, the flash, the spark and the shots left
+  (tests/test_fx73.py, which refuses ten ROMs with one of these bytes wrong).
+- **What the 80 % would have made of the same ticks** (`old`): of the arcade's 238 hits it let 105 pass; 136 times it took a shot that the arcade lets pass.
+- **Round 1 played to it** (the same test): smoking, it goes through him and costs him nothing (the byte of test ROM 72 put back: it does); a jump beside it with the attack costs it 4, one 60 pixels further off is a shot.
+- **Rounds 1 and 2 whole beside test ROM 72**, seven runs by the same keys: round 2 and round 1 with nobody near ED-209 the same in every tick, round 1's two fights the same up to the first shot that only one of the
+  two ROMs lets hit; 29.0 pictures a second in both (28.5 and 28.4 with the three-way gun), at most 15 sprites on a line of round 1.
+- **The fight for six minutes** by six pilots (one jumps beside it, one stands in it): at most 16 sprites on a line in 9,506 pictures.
+- **In openMSX:** test ROM 73's record, below.
+
+**Known differences:** none left in what hits and touches round 1's ED-209. On round 1's street the three-way gun's shots keep the pistol's boxes (M2H4).
+
+**For the MSX2 edition** (robocop-arcade, its next release, not touched here): there too the smoking ED-209 still hurts RoboCop.
+
+**Tools:** tools/v9k/fx73: edhits.lua (the fights in MAME), edfight.py (the rules, the port's code and MAME's recordings beside each other), fx73_omsx.tcl (the fight in openMSX).

@@ -21,8 +21,9 @@ as bytes). A cell's y is page 2's line (512-767) or 1024 + the free page's line.
 
 Writes <out>/ed209.bin (the two facings' cells, right then left, each set from a 1 KiB step: the
 ROM's blob ED), ed209.inc (ED_* equates), ed209_tab.inc (the cells' tables, the gun's and smoke's
-places, the muzzle, the boxes; the gun's place and the muzzle at the arcade's own size in the V9990
-edition, which draws ED-209 so), ed209.npz (for tools/checkframe.py) and ed209.png.
+places, the muzzle, the boxes; the gun's place, the muzzle and the boxes at the arcade's own size in
+the V9990 edition, which draws ED-209 so, its touch there by its frame), ed209.npz (for
+tools/checkframe.py) and ed209.png.
 
 usage: msxed209.py <set .zip> <maincpu.bin> <pal.bin> <palx.bin> <stage .pal> <out dir>
 """
@@ -55,7 +56,9 @@ MUZZLE = 0xBE26         # FUN_B772: the muzzle from the gun's place by gun frame
 SMOKE_DY = 0xBF40       # draw_2c: the smoke's place, y + this by body frame (x its anchor's)
 HITS = [(3, -86, 16, 12), (7, -74, 20, 16)]     # $D71A (frame 1; frames 2/6 -3, 3/4/7/8 -6): head, body
 BOBS = [0, -3, -6, -6, 0, -3, -6, -6]
-TOUCH = [(8, -12, 36, 12), (-16, -48, 12, 48), (0, -84, 24, 12)]   # $D176
+TOUCH = [(8, -12, 36, 12), (-16, -48, 12, 48), (0, -84, 24, 12)]   # $D176 (frame 1)
+HIT_BOXES = 0xD334      # obj_step2: longs by type - 1, then by frame - 1: a list: its boxes less 1, then dx, dy, half w, h each
+TOUCH_BOXES = 0xCCD0    # obj_step5: alike
 FREE = (32, 1024, 208, 234)     # the free page's part: x, y (1024 + its line), w, h
 
 
@@ -210,6 +213,13 @@ def main(argv: list[str]) -> int:
     for fi, s in enumerate(sets):
         offs = np.cumsum([0] + [len(cell_bytes(s[k][0])) for k in range(14)]) + fi * pad
         rows.append("        dw " + ",".join(str(int(v)) for v in offs))
+    def boxes_by_frame(table):
+        """the arcade's lists of ED-209's boxes by its frame 1-8"""
+        lists = [L(L(table + 4 * (ED_TYPE - 1)) + 4 * f) for f in range(8)]
+        return [[tuple(W(a + 2 + 8 * i + 2 * j) for j in range(4)) for i in range(W(a) + 1)] for a in lists]
+    hit9, touch9 = boxes_by_frame(HIT_BOXES), boxes_by_frame(TOUCH_BOXES)
+    if hit9 != [[(dx, dy + b, w, h) for dx, dy, w, h in HITS] for b in BOBS] or touch9[0] != TOUCH or touch9[:4] != touch9[4:]:
+        raise SystemExit("msxed209.py: ED-209's boxes in the program are not those of HITS, BOBS and TOUCH")
     # (fx71) the V9990 edition draws ED-209 at the arcade's own size (tools/v9k/mkv9game.py), so its shells leave the
     # arcade's own places there; at 80 % they left 9 to 19 px off its gun's muzzle
     rows += ["ed_gun_at:  ; by body frame 1-8: the gun's place from the anchor (dx facing right, dy)", "        if V9K"]
@@ -220,12 +230,20 @@ def main(argv: list[str]) -> int:
     rows += ["ed_muzzle:  ; by gun frame 1-3: the muzzle from the gun's place (dx facing right, dy)", "        if V9K"]
     rows += [f"        db {W(MUZZLE + 4 * k)},{W(MUZZLE + 4 * k + 2)}" for k in range(3)] + ["        else"]
     rows += [f"        db {mx},{my}" for mx, my in muzzle] + ["        endif"]
-    rows += ["ed_box_hd:  ; its hits ($D71A, frame 1's; 2/6 and 3/4/7/8 higher, ed_bobs): dx, dy, half w, h, 2 spare"]
-    rows += [f"        db {dx},{dy},{w},{h},0,0" for dx, dy, w, h in hits]
-    rows += ["ed_bobs:  ; by body frame 1-8: its boxes' dy from frame 1's"]
-    rows += ["        db " + ",".join(str(sc(v)) for v in BOBS)]
-    rows += ["ed_touch_boxes:  ; its touch ($D176): dx, dy, half w, h"]
-    rows += [f"        db {dx},{dy},{w},{h}" for dx, dy, w, h in touch]
+    # (fx73) its boxes: the arcade's own in the V9990 edition, its touch by its frame ($D196, $D1B0, $D1CA, $D1EC); at 80 % he was hit and touched up to a fifth nearer than he is drawn,
+    # and touched in his frame 1's pose whatever he did
+    rows += ["ed_box_hd:  ; its hits ($D71A, frame 1's; 2/6 and 3/4/7/8 higher, ed_bobs): dx, dy, half w, h, 2 spare", "        if V9K"]
+    rows += [f"        db {dx},{dy},{w},{h},0,0" for dx, dy, w, h in HITS] + ["        else"]
+    rows += [f"        db {dx},{dy},{w},{h},0,0" for dx, dy, w, h in hits] + ["        endif"]
+    rows += ["ed_bobs:  ; by body frame 1-8: its boxes' dy from frame 1's", "        if V9K"]
+    rows += ["        db " + ",".join(str(v) for v in BOBS), "        else"]
+    rows += ["        db " + ",".join(str(sc(v)) for v in BOBS), "        endif"]
+    rows += ["        if V9K", "ed_tchi:  ; its touch ($D176): each list's place by body frame 1-4 (5-8 the same)"]
+    offs = np.cumsum([0] + [1 + 4 * len(v) for v in touch9[:4]])
+    rows += ["        db " + ",".join(str(int(v)) for v in offs[:4]), "ed_touch_boxes:  ; a list: how many, then dx, dy, half w, h each"]
+    rows += ["        db " + ",".join(str(v) for v in [len(q), *(n for r in q for n in r)]) for q in touch9[:4]] + ["        else"]
+    rows += ["ed_touch_boxes:  ; its touch ($D176, frame 1's): dx, dy, half w, h"]
+    rows += [f"        db {dx},{dy},{w},{h}" for dx, dy, w, h in touch] + ["        endif"]
     (out / "ed209_tab.inc").write_text("\n".join(rows) + "\n")
     np.savez_compressed(out / "ed209.npz", **{f"c{fi}_{k}": sets[fi][k][0] for fi in range(2) for k in range(15)},
                         places=np.array(places),

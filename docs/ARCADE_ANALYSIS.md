@@ -675,6 +675,18 @@ record whenever the inputs, state or frames shown change).
     -80, half 20 x 16): RoboCop must shoot up. Its touch ($CCD0 -> $D176): the feet (8, -12, 36, 12),
     the legs (-16, -48, 12, 48), the head (0, -84, 24, 12); it costs him 10 ($599C), it loses 1
     ($4D24), and he is knocked back ($585A = 10: no bounce; $596E = 32).
+    In full (REA, step fx73, 2026-12-31, held against eight recorded fights: 17,639 ticks, every hit, punch, touch and
+    energy the same; tools/v9k/fx73/edfight.py `rule`), all of them mirrored with its facing (+$14):
+    - in a tick, by its places after its step: his shots, his fist, its touch; none of the three from the tick after its
+      energy's end on (+$27 = 0): the smoking one goes through him and costs him nothing;
+    - its touch goes by its frame: 1/5 $D176, the three boxes above; 2/6 (0, 12, 36, 12), (-32, -48, 16, 48),
+      (-8, -84, 32, 12); 3/7 (8, -8, 8, 8), (-8, -24, 8, 16), (-20, -64, 12, 16), (4, -88, 20, 12); 4/8 (-4, -24, 12,
+      24), (0, -28, 24, 12), (-12, -48, 12, 32), (4, -88, 20, 12);
+    - **his fist reaches it, in a jump alone** (`punch_ok`[$2C] = 1): his fist's box (19, -45, half 11 x 12) ends a pixel
+      under its body's when he stands. Within it his attack is a punch ($FFB3C6 bit 2), which costs it 4 (sound $0B, the
+      spark at his fist);
+    - every shot of weapons 0 and 1 that meets the head's or the body's box is spent and costs it 1, each weapon with its
+      own boxes ($CB0E): weapon 1's ($CB96) are larger than weapon 0's.
 - **The solids: crates and pickups** (`task_18` $19E3E; REA and MAME write watches, 2026-11-08):
   a second object system of 10 entries of $16 bytes at $FFB3D6 (count $FFB3D5, the next record
   $FFB3D4, bit 7 when the list is done), drawn as sprites of their own.

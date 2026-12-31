@@ -792,3 +792,8 @@ were never changed.
 - **No new bank and no new sample:** the shell's bytes are the effects' own (`$28`, 2,063 with its zeros). In the OPL4's wave memory they take 2,000 bytes behind $4B's: 136,052 bytes in all, of 262,144.
 - **The sound bank** (3Fh): 6,077 bytes, 11 left before the OPL pages' table (97C8h); 4 before this step. x_snd_init's two clears of the RAM are one loop now, which gave the room.
 - **FAR16** (bank 42; the phrases' loader): 6,140 of 6,144 bytes below B800h, 4 left (8 before).
+
+## Measured: V9990 edition, fx73, round 1's ED-209 by the arcade's own boxes (2026-12-31)
+
+- **No new bank.** **FAR** (bank 27): 8,165 bytes of 8,192 (8,113 before: the touch by frame, 52 bytes more, stands at its end), 27 left. Its new code stands in the 80 bytes of `ed_touch` (3 left) and in the room of the
+  V9958's picture behind `ed_want` (197 bytes, 30 left), which this edition never ran: every other label of the bank has its place.

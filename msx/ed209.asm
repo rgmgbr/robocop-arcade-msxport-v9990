@@ -10,7 +10,8 @@
 ; not shown, the V9938's page not shown), and the tile cache's RAM holds its state. The VDP cannot
 ; mirror a copy: VRAM holds one facing's 15 cells, the other's are loaded when it turns (the cells of
 ; its picture first; it is drawn as it was meanwhile). The world keeps the arcade's places and strides;
-; its pictures, boxes and the gun's and smoke's places are 80 % of the arcade's about its feet.
+; its pictures, boxes and the gun's and smoke's places are 80 % of the arcade's about its feet (V9K: all
+; of them the arcade's own: K3h, fx71, fx73).
 ; (ED_PH, the phase, is msx/equ.inc's: msx/weapons.asm's HUD reads it.)
 
 EDR:       equ ERAM_END        ; its state that lasts (the room between ERAM_END and RAM2_AT; ED_PH first)
@@ -31,6 +32,8 @@ ed_bud:    equ EDR+17          ; word: the bytes left to load this tick
 ED_CHUNK:  equ 1024            ; the bytes loaded a tick in the fight (whole lines)
 ED_SLOPE:  equ 704             ; its arrival's schedule: the bytes a tick from count 16 (44 x 704 > ED_SET)
 ED_ALL:    equ 07FFFh          ; all 15 cells
+ED_TCHN:   equ 80              ; (fx73) ed_touch's and ed_want's lengths, the same in both editions: nothing behind them moves
+ED_WANTN:  equ 197
 
 EDO:       equ tc_slot         ; its object (the tile cache's RAM: unused once the camera stays put)
 ex_x:      equ EDO             ; word: world x (its feet)
@@ -71,7 +74,8 @@ ex_cl:     equ EDO+43          ; the stage's clear: its next event (msx/ram.inc 
 ed_anc:    equ EDO+44          ; word: a cell's place from the feet (dx, dy)
 ex_sm:     equ EDO+46          ; its smoke's frame 1-4 (+$43; 0: none)
 ex_smt:    equ EDO+47          ; the ticks to its smoke's next frame (+$40)
-ex_op:     equ EDO+48          ; a cell's copy: LMMM with TIMP (98h), TNOT (9Ch) or TOR (9Ah)
+ex_op:     equ EDO+48          ; a cell's copy: LMMM with TIMP (98h), TNOT (9Ch) or TOR (9Ah); (fx73) V9K, which copies none:
+                               ; 1 when this punch has hit it (+$31 bit 0; ed_fist)
 ; ex_job (EDR+19, msx/ram.inc): its picture's job, apart from ed_job (test70)
                                ; (49-51: the stage's clear's clr_vt and clr_vl, msx/ram.inc)
 eg_w:      equ EDO+52          ; a grenade's part of the job's union (eg_rect): its width and lines, its
@@ -921,10 +925,12 @@ ed_aims:                        ; $BDC6 by direction 0-15: its facing, the shell
         db 1,7,1,0, 1,7,1,0, 1,7,1,0, 1,7,1,0, 1,7,1,0, 0,1,1,0, 0,1,1,0, 0,1,1,0
 
 ; --- its hits: his shots against its head and body ($D334 -> $D71A by frame, at 80 %: ed209_tab.inc's
-; ed_box_hd and ed_bobs, dx mirrored); a hit costs it 1 and makes it flash; at 0 its points (1000), no
-; more hits (+$27 0). His punch never reaches them in the arcade (his fist's box ends a pixel under its
-; body's), nor here: at 80 % its body would come within his fist's reach, so the punch is left out; his
+; ed_box_hd and ed_bobs, dx mirrored; (fx73) V9K: the arcade's own); a hit costs it 1 and makes it flash; at 0 its points (1000), no
+; more hits (+$27 0). His punch never reaches them in the arcade while he stands (his fist's box ends a pixel under its
+; body's), nor here: at 80 % its body would come within his fist's reach, so the punch is left out (V9K: in a jump beside it he
+; reaches it, as in the arcade: ed_fist); his
 ; shots across pass under them in both (RoboCop shoots up, or jumps)
+; (fx73) V9K: his shots with every box of theirs, weapon 1's its own (ed_shot_m)
 ed_hits:
         ld a,(ex_hp)
         or a
@@ -942,8 +948,13 @@ ehs1:
         ld a,(ix+0)
         cp 0FFh
         jr z,ehs4
+        if V9K
+        call ed_shot_m          ; (fx73) every box of its, weapon 1's its own
+        ds 3,0
+        else
         call ed_shot_a          ; bx_a: the shot's first box
         call box_hit
+        endif
         jr z,ehs4
         ld a,01Dh               ; (obj_step3 on the armoured: sound $1D)
         call sfx
@@ -1023,7 +1034,11 @@ ebb1:
 ed_shot_a:                      ; IX -> his shot: bx_a its first box (shot_kind3, shot_boxes; F7e: weapon
         cp 48                   ; 3's codes 48-63 its one box, msx/enemies.asm sbw3: shot_kind3 holds 32)
         ld hl,sbw3
+        if V9K
+        ret nc                  ; ((fx73) HL -> its list: ed_shot_m)
+        else
         jr nc,esa_b
+        endif
         ld e,a
         ld d,0
         ld hl,shot_kind3
@@ -1037,7 +1052,10 @@ ed_shot_a:                      ; IX -> his shot: bx_a its first box (shot_kind3
         inc hl
         ld h,(hl)
         ld l,a
-esa_b:
+        if V9K
+        ret
+        endif
+esa_b:                          ; (V9K: HL -> the byte before a box: bx_a it; HL on its last byte)
         inc hl                  ; (its count; the first box)
         ld a,(hl)
         ld e,a
@@ -1089,9 +1107,60 @@ zedm1:
         jp score_de
 
 ; its touch ($CCD0 -> $D176, at 80 %: ed209_tab.inc's ed_touch_boxes, the feet, the legs and the head,
-; not by frame): RoboCop loses 10 x DAMAGE_X, it loses 1 and knocks him back 32 px away from it ($596E:
+; not by frame; (fx73) V9K: the arcade's own, by frame): RoboCop loses 10 x DAMAGE_X, it loses 1 and knocks him back 32 px away from it ($596E:
 ; msx/knock.asm); 24 ticks between touches, which wait while he is knocked back (obj_step5 $560E)
 ed_touch:
+        if V9K                  ; (fx73) obj_step4 and 5 as the arcade has them (msx/boss6l.asm h6_fist, b6_touch: rounds 8 and 9's). What does
+        ld a,(ex_sm)            ; not fit here stands in the room of the V9958's picture, behind ed_want: no address of the bank moves
+        or a                    ; beaten, from the tick after ($B614 clears +$27): neither his fist nor its touch (it went on hurting him)
+        ret nz
+        ld a,(r_aim)            ; his fist, but aiming up ($C924)
+        or a
+        call nz,ed_fist
+        ld a,(r_seq)            ; its touch ($560E): not while he draws or holsters his gun, nor in his state 4
+        and 3
+        ret nz
+        ld a,(r_state)
+        cp 4
+        ret z
+        ld hl,ex_cool
+        ld a,(hl)
+        or a
+        jr z,zet1
+        dec (hl)
+        ret
+zet1:
+        call robo_body
+        ld a,(ex_f)             ; its frame's list
+        dec a
+        and 3
+        ld e,a
+        ld d,0
+        ld hl,ed_tchi
+        add hl,de
+        ld e,(hl)
+        ld hl,ed_touch_boxes
+        add hl,de
+        ld b,(hl)
+        inc hl
+zet2:
+        push bc
+        push hl
+        ld c,0
+        call ed_box_c
+        call box_hit
+        pop hl
+        pop bc
+        jr nz,et3
+        ld de,4
+        add hl,de
+        djnz zet2
+        ret
+        if $-ed_touch > ED_TCHN
+        error "msx/ed209.asm: ed_touch is longer than the MSX2 edition's: what stands behind it would move"
+        endif
+        ds ED_TCHN-($-ed_touch),0
+        else
         ld a,(r_seq)
         and 3
         ret nz
@@ -1134,6 +1203,7 @@ et3:
         ld (r_knock),a
         ld a,1
         jr ed_damage
+        endif
 
 ; --- the stage's clear: STAGE CLEAR in the HUD (msx/weapons.asm), the clock stopped; stage 2 is not
 ; ported: it stays there (phase 4; init again hung on the turbo R, whose game runs from its RAM)
@@ -1149,7 +1219,7 @@ ed_clear:                       ; the stage's clear: msx/far2.asm x_ed_clr (this
 ed_want:
         if V9K                  ; (K3h) no V9958 picture of it in the V9990 edition (msx/v9k/v9r.asm obj_ed draws it from
         ret                     ; ex_x, ex_f, ex_face, ex_gf, ex_sm): no job, no cache (ex_job and ex_cw stay 0), so
-        endif                   ; ed_lags never holds a stride and ed_unpaint has nothing to put back
+        else                    ; ed_lags never holds a stride and ed_unpaint has nothing to put back
         ld a,(ex_job)
         or a
         ret nz                  ; (a job running)
@@ -1246,6 +1316,90 @@ ew_g1:
         ld a,2                  ; the strip from the page (x_ed_feed issues it after a grenade's job
         ld (ex_job),a           ; under way)
         ret
+        endif
+        if V9K                  ; (fx73) the room of that text: his fist, the end of ed_touch and his shots' boxes
+ed_fist:                        ; A = r_aim: his fist ($54F2) on its body's box: he reaches it in a jump alone (its head's box, never without
+        call fist_box           ; its body's: he would have to be 57 px up)
+        ld hl,ed_box_hd+6
+        call ed_box_b
+        call box_hit
+        ld c,a                  ; (1: within his fist's reach)
+        ld hl,ex_op
+        ld a,(r_f236)
+        bit 1,a
+        jr z,edf1
+        ld a,(r_state)
+        cp 2
+        jr c,edf2
+edf1:   ld (hl),0               ; not punching: the mark goes, and within its reach his attack is a punch ($FFB3C6 bit 2)
+        ld a,c
+        ld hl,close_any
+        or (hl)
+        ld (hl),a
+        ret
+edf2:   ld a,c
+        or a
+        ret z
+        ld a,(hl)
+        or a
+        ret nz
+        inc (hl)                ; once a punch: the spark, $0B, a loss of 4
+        call pk_set
+        ld a,00Bh
+        call sfx
+        ld a,4
+        jp ed_damage
+et3:                            ; it touches him: 24 ticks to the next; its own loss first ($4D24: 1), his (10), then the knock: none in a
+        ld a,24                 ; new life's ticks, and the tick's first toucher's side holds
+        ld (ex_cool),a
+        ld a,1
+        call ed_damage
+        ld a,10*DAMAGE_X
+        call robo_loss
+        ld a,(r_invul)
+        ld hl,r_knock
+        or (hl)
+        ret nz
+        ld (hl),32
+        ld hl,(ex_x)
+        ld (r_kfrom),hl
+        ret
+ed_w1i:                         ; weapon 1's lists by its direction mod 8, from here: how many, then dx, dy, half w, h each
+        db ed_w1v-ed_w1i, ed_w1d-ed_w1i-1, ed_w1d-ed_w1i-2, ed_w1d-ed_w1i-3, ed_w1a-ed_w1i-4, ed_w1e-ed_w1i-5, ed_w1e-ed_w1i-6, ed_w1e-ed_w1i-7
+ed_w1v: db 1, 0,0,4,8           ; $CBD6
+ed_w1d: db 2, 2,-3,4,8, -2,4,4,8        ; $CBE0
+ed_w1a: db 1, 2,2,8,4           ; $CBF2
+ed_w1e: db 2, 2,-3,4,4, -2,2,4,4        ; $CBFC
+ed_shot_m:                      ; (ed_hits) A = his shot's code, IX -> it: NZ when one of its boxes meets bx_b ($4A8E takes them by its weapon and
+        ld c,a                  ; its direction: weapon 1's from $CB96, larger than weapon 0's, which the port gives it on the street)
+        sub 16
+        cp 16
+        ld a,c
+        jr nc,esm1
+        and 7
+        ld e,a
+        ld d,0
+        ld hl,ed_w1i
+        add hl,de
+        ld e,(hl)
+        add hl,de
+        jr esm2
+esm1:   call ed_shot_a          ; (the other weapons': its kind's)
+esm2:   ld b,(hl)               ; how many
+esm3:   push bc
+        call esa_b
+        push hl
+        call box_hit
+        pop hl
+        pop bc
+        ret nz
+        djnz esm3
+        ret
+        if $-ed_want > ED_WANTN
+        error "msx/ed209.asm: ed_shot_m ends past ed_want's room: what stands behind it would move"
+        endif
+        ds ED_WANTN-($-ed_want),0
+        endif
 
 ed_nbox:                        ; ex_nbx/ex_nbw: the new box clipped to the view; ex_ux/ex_uw: its union
         ld de,ED_BOX0_DX        ; with the cache's (they overlap or touch: a stride at most apart)
