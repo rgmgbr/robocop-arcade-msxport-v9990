@@ -13732,3 +13732,19 @@ chance, one shot down, two in which it smokes for two seconds, two that he loses
 **For the MSX2 edition** (robocop-arcade, its next release, not touched here): there too the smoking ED-209 still hurts RoboCop.
 
 **Tools:** tools/v9k/fx73: edhits.lua (the fights in MAME), edfight.py (the rules, the port's code and MAME's recordings beside each other), fx73_omsx.tcl (the fight in openMSX).
+
+### Test ROM 73: round 1's ED-209 by the arcade's own boxes (2026-12-31)
+
+**Test ROM 73 sent on 2026-12-31 14:51**, built from 080eb3af (the ROMs' own code: f96bd5c6) in a new clone of the public repository: 1,198 tests, 9 skipped, 0 failed, four lints. Plain 2154eab4, F5 cbb11cfb and INVUL_F5 a29c1ac5, all three byte for byte
+what a second clone builds. Of the plain ROM's 256 banks three differ from test ROM 72's: ED-209's (27), and the test's number in 26 (a byte) and 56 (four). The step: the section above.
+
+**In openMSX** (FS-A1GT with a MoonSound, FS-A1ST without an OPL4; tools/v9k/fx73/fx73_omsx.tcl, under the real chip's rules of tools/v9k/hv1/chip.tcl: every rule kept in every run):
+- round 1 to ED-209 with each of the three ROMs, then 24 s of jumps with the attack on both its sides (four and six punches that land, each with the spark and its flash) and 16 s of walks into it (every touch knocks
+  him back once); then its energy ended with him in its way, its shells taken out of the air: 80 looks while it smoked, 59 of them within 40 pixels of its middle, his energy 40 all along, no knock-back;
+- a game by F5 through the nine rounds, the ending, the name entry and the front, the INVUL_F5 ROM (tools/v9k/hs1/hspass.tcl, hswire.py --check): each of the 14 start-ups of the OPL4 is round 1's write by write;
+- nobody at the keys for 100 s from the power-on, both machines.
+
+**Release candidate 2 of 1.0.0 (2026-12-31, the user's order: publish "somente depois da correção"):** test ROM 73's three ROMs with their notes, the testers' page and the openMSX scripts, as they were sent, in the pre-release v1.0.0-rc2, its
+tag on 080eb3af, the commit they were built from. Its page: docs/RELEASE_V9990_v1.0.0-rc2.md. It takes the place of release candidate 1 (test ROM 70). Release 1.0.0 waits for real machines and for the user's order.
+
+**What is not proven:** no real machine has run test ROMs 57 to 73. The user's own test of 73 is open.

@@ -3,7 +3,7 @@
 An unofficial, non-commercial fan port of Data East's 1988 arcade game ROBOCOP to the MSX turbo R with a
 V9990 video board, by Rodrigo G. M. Garcia.
 
-**Release candidate 1 of 1.0.0 is out** ([v1.0.0-rc1][rc1], 2026-12-26): the whole game, tested in
+**Release candidate 2 of 1.0.0 is out** ([v1.0.0-rc2][rc2], 2026-12-31): the whole game, tested in
 emulation only so far. This edition starts from the MSX2/MSX2+/turbo R port's release
 1.0.0 ([robocop-arcade-msxport](https://github.com/rgmgbr/robocop-arcade-msxport)). It keeps that port's
 game logic, ported from the arcade's own program, and replaces its V9938/V9958 drawing with the V9990's
@@ -104,5 +104,5 @@ each run with a time cap) in about 7 minutes on an Apple silicon Mac.
 - Rights holders who want something removed can open an issue at
   <https://github.com/rgmgbr/robocop-arcade-msxport-v9990/issues>: it will be taken down.
 
-[rc1]: https://github.com/rgmgbr/robocop-arcade-msxport-v9990/releases/tag/v1.0.0-rc1
+[rc2]: https://github.com/rgmgbr/robocop-arcade-msxport-v9990/releases/tag/v1.0.0-rc2
 [rel]: https://github.com/rgmgbr/robocop-arcade-msxport-v9990/releases
