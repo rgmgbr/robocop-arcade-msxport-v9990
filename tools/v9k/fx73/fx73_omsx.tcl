@@ -3,7 +3,8 @@
 #   fig            round 1 to ED-209 by a pilot, then the fight on the FS-A1GT with a MoonSound, the plain ROM:
 #                    40 s   he jumps beside it with the attack, on both sides (u<n>p<frame>.*: eight frames from each of six punches that land), and walks into it (t<n>p<frame>.*: eight frames
 #                           from each of six touches); neither of them is ever beaten
-#                    then   its energy is 0: he stands in its way, nobody gives him energy back (s<n>.*: a frame every half second); the log has what he had when its last shell was gone and at its end
+#                    then   its energy is 0: he stands in its way, its shells are taken out of the air and nobody gives him energy back (s<n>.*: a frame every half second); the log has the least that
+#                           he had and how many ticks he was knocked back while it smoked: 40 and 0
 #   fif, fii       the same with the F5 and the invulnerable twin on the FS-A1ST without an OPL4
 #   idl, idg       nobody at the keys from the power-on, 100 s, the plain ROM on the FS-A1ST and on the FS-A1GT with a MoonSound
 set ::throttle off
@@ -18,7 +19,7 @@ proc xl {n} { return $::rg_label($n) }
 proc fi_line {} { format "t %.5f ed %d f %d face %d hp %d smoke %d he %d %d state %d f236 %d energy %d knock %d spark %d shots %d cam %d" [machine_info time] [xw $::fi_E] [peek [expr {$::fi_E + 4}]] [peek [expr {$::fi_E + 5}]] [peek [expr {$::fi_E + 15}]] [peek [expr {$::fi_E + 46}]] [xw [xl rx]] [xw [xl ry]] [peek [xl r_state]] [peek [xl r_f236]] [peek [xl r_energy]] [peek [xl r_knock]] [peek [xl pk_f]] [peek [xl r_nshots]] [xw [xl cam_x]] }
 proc fi_hook {} {
     bn_labels 33
-    foreach {v d} {fi_k 0 fi_last -1 fi_still 0 fi_on 0 fi_t0 0 fi_u 0 fi_h 0 fi_s 0 fi_z 0 fi_q 0 fi_e0 -1 fi_min 40 fi_kn 0 fi_dt 0} { set ::$v $d }
+    foreach {v d} {fi_k 0 fi_last -1 fi_still 0 fi_on 0 fi_t0 0 fi_u 0 fi_h 0 fi_s 0 fi_z 0 fi_q 0 fi_sm 0 fi_in 0 fi_min 40 fi_kn 0 fi_dt 0} { set ::$v $d }
     set ::fi_E [xl tc_slot]
     after time 27 fi_step
 }
@@ -30,6 +31,12 @@ proc fi_step {} {
     set x [xw [xl rx]]
     incr ::fi_k
     set dt 0.0333
+    if {$::fi_on && !$::fi_z && [peek [xl ED_PH]] != 2} {
+        set ::fi_z 1
+        rg_press -
+        bn_log "it is gone: [fi_line]; $::fi_sm looks while it smoked, $::fi_in of them within 40 pixels of its middle; the least energy he had $::fi_min, knocked back in $::fi_kn"
+        fi_shots 1 "z0" "after it"
+    }
     if {[xw [xl t_run]] && [peek [xl st_round]] == 1} {
         set ph [peek [xl ED_PH]]
         if {$ph == 0} {
@@ -54,18 +61,13 @@ proc fi_step {} {
             } else {
                 fi_end $s $x $ex
             }
-        } elseif {!$::fi_z} {
-            set ::fi_z 1
-            rg_press -
-            bn_log "it is gone: [fi_line]; the least energy he had $::fi_min, knock-backs seen $::fi_kn"
-            fi_shots 1 "z0" "after it"
         }
     }
     after time $dt fi_step
 }
 proc fi_play {s x ex} {
-    # by 8 s: a jump with the attack at its top, to its left, then to its right; then a walk into it
-    set part [expr {int($s / 4) % 4}]
+    # 24 s of jumps with the attack at their top, by 4 s to its left and to its right; then walks into it
+    set part [expr {$s < 24 ? int($s / 4) % 2 : 2}]
     set side [expr {$part == 1 ? 1 : -1}]
     set u [expr {[peek [xl pk_f]] == 0x80 && $::fi_dt != 0x80}]
     set ::fi_dt [peek [xl pk_f]]
@@ -91,12 +93,12 @@ proc fi_play {s x ex} {
     rg_press [expr {$y < 470 ? "A" : "-"}]
 }
 proc fi_end {s x ex} {
-    if {$::fi_s == 0} { poke [expr {$::fi_E + 15}] 0; poke [xl r_energy] 40; bn_log "its energy 0: [fi_line]" }
-    set n 0
-    for {set i 0} {$i < 20} {incr i} { if {[peek [expr {[xl eb_tab] + 16 * $i}]]} { incr n } }
-    if {$n || $::fi_e0 < 0} { poke [xl r_energy] 40 }
-    if {!$n && $::fi_e0 < 0} { set ::fi_e0 40; bn_log "its last shell gone: [fi_line]" }
-    if {$::fi_e0 >= 0} {
+    if {$::fi_s == 0} { poke [expr {$::fi_E + 15}] 0; bn_log "its energy 0: [fi_line]" }
+    for {set i 0} {$i < 20} {incr i} { poke [expr {[xl eb_tab] + 16 * $i}] 0 }
+    if {$::fi_s < 20} { poke [xl r_energy] 40 }
+    if {$::fi_s >= 20 && [peek [expr {$::fi_E + 46}]]} {
+        incr ::fi_sm
+        if {abs($x - $ex) < 40} { incr ::fi_in }
         if {[peek [xl r_energy]] < $::fi_min} { set ::fi_min [peek [xl r_energy]] }
         if {[peek [xl r_knock]]} { incr ::fi_kn }
     }
